@@ -80,6 +80,66 @@ chk("gated delete: enables on check", dd.delbtn.isEnabled() is True)
 td = M.TimelineDialog(st, w)
 chk("Timeline dialog builds", td is not None)
 
+# g71/g129: refresh() must preserve the selected row (not jump to top)
+def _node_by_id(tree, iid):
+    root = tree.invisibleRootItem()
+    stack = [root.child(i) for i in range(root.childCount())]
+    while stack:
+        node = stack.pop()
+        if node.data(0, M.UID) == iid:
+            return node
+        for j in range(node.childCount()):
+            stack.append(node.child(j))
+    return None
+
+def _visible(tree):
+    root = tree.invisibleRootItem()
+    n, stack = 0, [root.child(i) for i in range(root.childCount())]
+    while stack:
+        node = stack.pop()
+        if not node.isHidden():
+            n += 1
+        for j in range(node.childCount()):
+            stack.append(node.child(j))
+    return n
+
+def _total(tree):
+    root = tree.invisibleRootItem()
+    n, stack = 0, [root.child(i) for i in range(root.childCount())]
+    while stack:
+        node = stack.pop()
+        n += 1
+        for j in range(node.childCount()):
+            stack.append(node.child(j))
+    return n
+
+w.find.clear(); w.refresh(); app.processEvents()
+pick = st.db["items"][-1]["id"]
+w.tree.setCurrentItem(_node_by_id(w.tree, pick))
+chk("selection set", w._sel_id() == pick)
+w.refresh()                                           # a rebuild-path action
+chk("refresh preserves selection (g71/g129)", w._sel_id() == pick)
+
+# g126: live find/filter over text + notes
+st.add("ZZ-UNIQUE-FILTER-TOKEN objective")
+w.refresh(); app.processEvents()
+tot = _total(w.tree)
+w.find.setText("zz-unique-filter-token"); app.processEvents()   # case-insensitive
+chk("find narrows to the matching row", _visible(w.tree) == 1, f"{_visible(w.tree)} visible")
+w.find.setText("no-such-token-anywhere-xyz"); app.processEvents()
+chk("find with no match shows nothing", _visible(w.tree) == 0)
+w.find.clear(); app.processEvents()
+chk("clearing find restores all rows", _visible(w.tree) == tot, f"{_visible(w.tree)}/{tot}")
+
+# find also matches the notes field
+note_id = st.db["items"][0]["id"]
+st.apply_props(note_id, st.by_id(note_id)["text"], st.by_id(note_id)["status"],
+               "needle-in-the-notes-haystack")
+w.refresh(); app.processEvents()
+w.find.setText("needle-in-the-notes"); app.processEvents()
+chk("find matches notes, not just title", _visible(w.tree) >= 1, f"{_visible(w.tree)} visible")
+w.find.clear(); app.processEvents()
+
 # OFF-SCREEN grabs (render to pixmap, no window shown)
 w.show(); app.processEvents()
 main_png = SHOT + "qt_terndo_main.png"

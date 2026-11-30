@@ -416,6 +416,19 @@ class TernDO(QMainWindow):
                      "· double-click = Properties · right-click = options")
         leg.setStyleSheet("color:#9696a5;")
         v.addWidget(leg)
+        find_row = QHBoxLayout()                       # g126: live find/filter
+        fl = QLabel("Find")
+        fl.setStyleSheet("color:#6ea8fe;")
+        find_row.addWidget(fl)
+        self.find = QLineEdit()
+        self.find.setPlaceholderText("filter by text or notes — live, case-insensitive (Esc clears)")
+        self.find.setClearButtonEnabled(True)
+        self.find.textChanged.connect(self._apply_filter)
+        find_row.addWidget(self.find, 1)
+        v.addLayout(find_row)
+        _esc = QShortcut(QKeySequence(Qt.Key.Key_Escape), self.find)
+        _esc.setContext(Qt.ShortcutContext.WidgetShortcut)
+        _esc.activated.connect(self.find.clear)
         self.tree = QTreeWidget()
         self.tree.setColumnCount(3)
         self.tree.setHeaderLabels(["ID", "Objective", "Status"])
@@ -474,6 +487,13 @@ class TernDO(QMainWindow):
 
     # -- rendering --
     def refresh(self):
+        # g71/g129: a full rebuild resets scroll + selection to the top, yanking the
+        # list away from where the captain was working (props edit, context-menu
+        # status set/delegate, add sub-goal, delete, undo all route through here).
+        # Capture scroll + selection first and restore them after the rebuild.
+        vbar = self.tree.verticalScrollBar()
+        scroll = vbar.value()
+        sel_id = self._sel_id()
         self.tree.clear()
         nodes = {}
         for it, depth in self.store.ordered():
@@ -494,9 +514,43 @@ class TernDO(QMainWindow):
                 node.setToolTip(1, it["notes"][:200])
             nodes[it["id"]] = node
         self.tree.expandAll()
+        self._apply_filter()                           # keep any active find in force
+        if sel_id and sel_id in nodes:                 # keep the same row selected
+            self.tree.setCurrentItem(nodes[sel_id])
+        vbar.setValue(scroll)                          # keep the same scroll spot
         c = self.store.counts()
         self.count.setText("%d records · %d pending · %d in progress · %d complete"
                            % (len(self.store.db["items"]), c["pending"], c["progress"], c["complete"]))
+
+    def _apply_filter(self, text=None):
+        """g126: live, case-insensitive filter over text + notes. Hides non-matching
+        rows (doesn't rebuild, so scroll/selection are untouched). A top-level row
+        shows if it OR any of its sub-goals match; a sub-goal shows if it OR its
+        parent matches, so the tree context around a hit stays intact. Empty = all."""
+        if not hasattr(self, "find"):
+            return
+        q = (text if text is not None else self.find.text()).strip().lower()
+        root = self.tree.invisibleRootItem()
+
+        def hay(item):
+            it = self.store.by_id(item.data(0, UID))
+            if not it:
+                return ""
+            return (it.get("text", "") + " " + it.get("notes", "")).lower()
+
+        for i in range(root.childCount()):
+            top = root.child(i)
+            kids = [top.child(j) for j in range(top.childCount())]
+            if not q:
+                top.setHidden(False)
+                for k in kids:
+                    k.setHidden(False)
+                continue
+            top_hit = q in hay(top)
+            kid_hits = [q in hay(k) for k in kids]
+            top.setHidden(not (top_hit or any(kid_hits)))
+            for k, kh in zip(kids, kid_hits):
+                k.setHidden(not (kh or top_hit))
 
     # -- actions --
     def add_from_input(self):
