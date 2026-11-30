@@ -16,9 +16,12 @@ export TERNOO_SPOOL=/opt/ternoo/spool
 PY=/opt/ternoo/venv/bin/python
 TOOLS=/opt/ternoo/tools
 
+export TERNOO_KEY="$TERNOO_KEYS/seat.key"
+
 cmd="${1:-}"; shift || true
 case "$cmd" in
   mint) exec env TERNOO_SEAT=CC "$PY" "$TOOLS/crew_mint.py" "$@" ;;
   send) exec "$PY" "$TOOLS/hsend.py" "$@" ;;
-  *)    echo "usage: cc-agent {mint | send --to NAME[,NAME] --subject S --body B}"; exit 2 ;;
+  read) exec "$PY" "$TOOLS/hread.py" "$@" ;;
+  *)    echo "usage: cc-agent {mint | send --to NAME[,NAME] ... | read [-n N] [--from NAME] [--body]}"; exit 2 ;;
 esac
