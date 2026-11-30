@@ -29,19 +29,22 @@ ls -ld "$BASE" "$BASE/tools" "$BASE/venv" "$BASE/spool" "$BASE/inbox"
 
 # 1. top dir: root-owned, traversable, NOT group-writable — so tools/ and venv/
 #    cannot be renamed or swapped out wholesale. NON-recursive: spool/ and inbox/
-#    keep their own (crew) group and perms.
+#    keep their own (crew) group and perms. NB: GNU chmod's NUMERIC mode preserves a
+#    directory's setgid bit, so strip it explicitly with the symbolic g-s (CF5: 0755).
 chown root:root "$BASE"
-chmod 0755 "$BASE"
+chmod 0755 "$BASE"; chmod g-s "$BASE"
 
-# 2. tools/: root-owned; dirs 0755, files 0644. Drops setgid + all group/other write.
+# 2. tools/: root-owned; dirs 0755 (setgid stripped), files 0644. No group/other write.
 chown -R root:root "$BASE/tools"
 find "$BASE/tools" -type d -exec chmod 0755 {} +
+find "$BASE/tools" -type d -exec chmod g-s {} +
 find "$BASE/tools" -type f -exec chmod 0644 {} +
 
-# 3. venv/: root-owned; dirs 0755; files lose group/other WRITE but keep READ+EXEC
-#    (bin/python, shared objects, console scripts all still run).
+# 3. venv/: root-owned; dirs 0755 (setgid stripped); files lose group/other WRITE but
+#    keep READ+EXEC (bin/python, shared objects, console scripts all still run).
 chown -R root:root "$BASE/venv"
 find "$BASE/venv" -type d -exec chmod 0755 {} +
+find "$BASE/venv" -type d -exec chmod g-s {} +
 find "$BASE/venv" -type f -exec chmod go-w {} +
 
 # 4. spool/ + inbox/ are deliberately LEFT crew-writable (the sealed-envelope
@@ -53,8 +56,11 @@ ls -ld "$BASE" "$BASE/tools" "$BASE/venv" "$BASE/spool" "$BASE/inbox"
 
 echo
 echo "== VERIFY =="
-bad_w=$(find "$BASE/tools" "$BASE/venv" -perm /022 2>/dev/null || true)   # any group/other write?
-bad_o=$(find "$BASE/tools" "$BASE/venv" ! -user root 2>/dev/null || true) # any non-root owner?
+# real files + dirs only — symlinks always show lrwxrwxrwx, but their mode bits are
+# cosmetic on Linux (the kernel uses the TARGET's perms + the containing dir, which is
+# now root-owned). Counting them would be a false positive.
+bad_w=$(find "$BASE/tools" "$BASE/venv" \( -type f -o -type d \) -perm /022 2>/dev/null || true)
+bad_o=$(find "$BASE/tools" "$BASE/venv" \( -type f -o -type d \) ! -user root 2>/dev/null || true)
 if [ -z "$bad_w" ] && [ -z "$bad_o" ]; then
     echo "  OK  tools/ + venv/ are root-owned and not group/other-writable"
 else

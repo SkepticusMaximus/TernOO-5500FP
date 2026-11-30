@@ -33,6 +33,7 @@ install -d -m 2775 -g crew "$BASE/spool" "$BASE/spool/pool" "$BASE/spool/directo
 cp -a "$REPO_SRC/tools/"*.py "$BASE/tools/"
 chown -R root:root "$BASE/tools"
 find "$BASE/tools" -type d -exec chmod 0755 {} +
+find "$BASE/tools" -type d -exec chmod g-s {} +      # GNU numeric mode keeps dir setgid; strip it
 find "$BASE/tools" -type f -exec chmod 0644 {} +
 
 # 2. a venv with the mail-chain deps (the only networked step). pyrage = age sealing;
@@ -46,6 +47,7 @@ fi
 # root-owned, world read/exec, NOT group-writable (W2): the venv CC runs changes by root only.
 chown -R root:root "$BASE/venv"
 find "$BASE/venv" -type d -exec chmod 0755 {} +
+find "$BASE/venv" -type d -exec chmod g-s {} +       # GNU numeric mode keeps dir setgid; strip it
 find "$BASE/venv" -type f -exec chmod go-w {} +
 
 echo "OK — /opt/ternoo up:"
