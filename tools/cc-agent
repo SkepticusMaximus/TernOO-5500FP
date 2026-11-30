@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# cc-agent — the ONE command the captain's sudo rule may run as ternid-cc. Mail ops only, nothing
+# else. Install it ROOT-OWNED to /usr/local/bin (NOT inside the crew-writable tree) so the sudo
+# target itself can never be swapped out. It sets the crew-seat environment and runs CC's own key:
+#
+#   sudo -u ternid-cc /usr/local/bin/cc-agent mint
+#   sudo -u ternid-cc /usr/local/bin/cc-agent send --to CF5 --subject "…" --body "…"
+#
+# Seals into /opt/ternoo/spool with ternid-cc's key; the bridge + carrier do all the git. No token.
+set -euo pipefail
+
+HOMEDIR="$(getent passwd "$(id -u)" | cut -d: -f6)"
+export TERNOO_KEYS="$HOMEDIR/.config/ternoo/keys"
+export TERNOO_WIRE=/opt/ternoo/inbox
+export TERNOO_SPOOL=/opt/ternoo/spool
+PY=/opt/ternoo/venv/bin/python
+TOOLS=/opt/ternoo/tools
+
+cmd="${1:-}"; shift || true
+case "$cmd" in
+  mint) exec env TERNOO_SEAT=CC "$PY" "$TOOLS/crew_mint.py" "$@" ;;
+  send) exec "$PY" "$TOOLS/hsend.py" "$@" ;;
+  *)    echo "usage: cc-agent {mint | send --to NAME[,NAME] --subject S --body B}"; exit 2 ;;
+esac
