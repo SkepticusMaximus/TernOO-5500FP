@@ -27,6 +27,10 @@ from hermetic_wire import Wire
 
 KEYFILE = os.path.expanduser(os.environ.get("TERNOO_KEY", "~/.config/ternoo/keys/seat.key"))
 WIRE = os.path.expanduser(os.environ.get("TERNOO_WIRE", "~/.local/state/ternoo/wire"))
+# A walled-off crew seat sets TERNOO_SPOOL (/opt/ternoo/spool) + TERNOO_WIRE (/opt/ternoo/inbox):
+# it seals into the spool and NEVER git-pushes — the crew_bridge + carrier ship it. Unset = the
+# captain's own direct use (seal straight into the clone + push), unchanged.
+SPOOL = os.path.expanduser(os.environ["TERNOO_SPOOL"]) if os.environ.get("TERNOO_SPOOL") else None
 
 
 def load_seat_key(keyfile=KEYFILE):
@@ -50,16 +54,17 @@ def resolve(mbx, names):
     return handles
 
 
-def send_as(kh, to_names, subject, body, wire_path=WIRE, push=True):
-    """Seal one envelope to every recipient (+ a self-copy) and push. Returns (result, pushed)."""
-    mbx = HermeticMailbox(kh, wire_path)
+def send_as(kh, to_names, subject, body, wire_path=WIRE, spool_path=None, push=None):
+    """Seal one envelope to every recipient (+ a self-copy). If spool_path is set (a walled-off
+    crew seat), the envelope lands in the spool for the bridge + carrier to ship, and we do NOT
+    git-push here. Otherwise (direct use) we push, like Tmail. Returns (result, pushed)."""
+    mbx = HermeticMailbox(kh, wire_path, spool_path=spool_path)
     handles = resolve(mbx, to_names)
     res = mbx.send_group(from_account=kh.aid, to_contacts=handles, subject=subject, body=body)
-    pushed = False
-    if push:
+    do_push = (spool_path is None) if push is None else push
+    if do_push:
         Wire(wire_path).sync(push=True)                      # same push Tmail does after a send
-        pushed = True
-    return res, pushed
+    return res, do_push
 
 
 def main(argv=None):
@@ -75,8 +80,11 @@ def main(argv=None):
         open(a.body_file).read() if a.body_file else sys.stdin.read())
 
     kh = load_seat_key()
-    res, pushed = send_as(kh, a.to.split(","), a.subject, body, push=not a.no_push)
-    tail = ", pushed to the wire" if pushed else ", sealed (carrier pushes within 3 min)"
+    res, pushed = send_as(kh, a.to.split(","), a.subject, body,
+                          spool_path=SPOOL, push=(False if a.no_push else None))
+    tail = (", pushed to the wire" if pushed else
+            ", sealed into the crew spool — the bridge + carrier ship it" if SPOOL else
+            ", sealed (carrier pushes within 3 min)")
     print("sent as %s -> %s  (id %s%s)" % (kh.display, ", ".join(res["recipients"]),
                                            res["message_id"], tail))
 

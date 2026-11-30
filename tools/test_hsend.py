@@ -59,6 +59,23 @@ class HSend(unittest.TestCase):
         mine = [m for m in Wire(self.wire_p).fetch(self.cc) if m.get("id") == res["message_id"]]
         self.assertEqual(len(mine), 1)                        # CC keeps its own Sent copy
 
+    def test_spool_mode_seals_to_spool_and_does_not_push(self):
+        import glob
+        from hsend import send_as
+        spool = os.path.join(self.tmp, "spool")
+        res, pushed = send_as(self.cc, ["CF5"], "s", "b",
+                              wire_path=self.wire_p, spool_path=spool, push=None)
+        self.assertFalse(pushed)                                           # crew seat never pushes
+        self.assertEqual(len(glob.glob(os.path.join(spool, "pool", "*.age"))), 1)   # sealed into spool
+        self.assertEqual(len(glob.glob(os.path.join(self.wire_p, "pool", "*.age"))), 0)  # NOT the clone
+        # and CF5 can still open it once it's carried (same envelope)
+        shutil_dst = os.path.join(self.wire_p, "pool")
+        import shutil
+        for f in glob.glob(os.path.join(spool, "pool", "*.age")):
+            shutil.copy2(f, shutil_dst)
+        opened = [m for m in Wire(self.wire_p).fetch(self.cf5) if m.get("id") == res["message_id"]]
+        self.assertEqual(len(opened), 1)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
