@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "SlopOff",
+  "version": "0.1.0",
+  "description": "Heuristic, explainable detector for a GENRE of AI-slop (fabricated true-crime / tragedy prose). Flags a style, not a verdict on AI authorship.",
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "SlopOff — score this page"
+  },
+  "permissions": ["storage", "activeTab"],
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["slop.js", "content.js"],
+      "css": ["content.css"],
+      "run_at": "document_idle"
+    }
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self'"
+  }
+}
