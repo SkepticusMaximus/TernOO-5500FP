@@ -29,12 +29,13 @@ install -d -m 2775 -g crew "$BASE" "$BASE/tools" \
 cp -a "$REPO_SRC/tools/"*.py "$BASE/tools/"
 chgrp -R crew "$BASE/tools"; chmod -R g+rwX "$BASE/tools"
 
-# 2. a venv with pyrage (the only networked step)
+# 2. a venv with the mail-chain deps (the only networked step). pyrage = age sealing;
+#    cryptography = the Ed25519/X25519 keys keyholder.py uses. BOTH are required.
 if [ ! -x "$BASE/venv/bin/python" ]; then
     python3 -m venv "$BASE/venv"
 fi
-"$BASE/venv/bin/pip" install --quiet pyrage || {
-    echo "!! pyrage install failed (offline?). Re-run this script when you have connectivity." >&2
+"$BASE/venv/bin/pip" install --quiet pyrage cryptography || {
+    echo "!! dep install failed (offline?). Re-run this script when you have connectivity." >&2
     exit 2; }
 chgrp -R crew "$BASE/venv"; chmod -R g+rwX "$BASE/venv"
 
