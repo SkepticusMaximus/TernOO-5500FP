@@ -63,8 +63,8 @@ class HSend(unittest.TestCase):
         import glob
         from hsend import send_as
         spool = os.path.join(self.tmp, "spool")
-        res, pushed = send_as(self.cc, ["CF5"], "s", "b",
-                              wire_path=self.wire_p, spool_path=spool, push=None)
+        res, pushed = send_as(self.cc, ["CF5"], "s", "b", wire_path=self.wire_p,
+                              spool_path=spool, push=None, pins={}, store=_DummyStore())
         self.assertFalse(pushed)                                           # crew seat never pushes
         self.assertEqual(len(glob.glob(os.path.join(spool, "pool", "*.age"))), 1)   # sealed into spool
         self.assertEqual(len(glob.glob(os.path.join(self.wire_p, "pool", "*.age"))), 0)  # NOT the clone

@@ -54,11 +54,13 @@ def resolve(mbx, names):
     return handles
 
 
-def send_as(kh, to_names, subject, body, wire_path=WIRE, spool_path=None, push=None):
+def send_as(kh, to_names, subject, body, wire_path=WIRE, spool_path=None, push=None,
+            pins=None, store=None):
     """Seal one envelope to every recipient (+ a self-copy). If spool_path is set (a walled-off
     crew seat), the envelope lands in the spool for the bridge + carrier to ship, and we do NOT
-    git-push here. Otherwise (direct use) we push, like Tmail. Returns (result, pushed)."""
-    mbx = HermeticMailbox(kh, wire_path, spool_path=spool_path)
+    git-push here. Otherwise (direct use) we push, like Tmail. `pins`/`store` default to the real
+    ones (None) in production; tests pass isolated ones. Returns (result, pushed)."""
+    mbx = HermeticMailbox(kh, wire_path, spool_path=spool_path, pins=pins, store=store)
     handles = resolve(mbx, to_names)
     res = mbx.send_group(from_account=kh.aid, to_contacts=handles, subject=subject, body=body)
     do_push = (spool_path is None) if push is None else push
