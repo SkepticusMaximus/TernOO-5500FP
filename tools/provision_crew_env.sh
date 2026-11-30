@@ -20,14 +20,20 @@ id ternid-cc >/dev/null 2>&1 || { echo "run provision_ternid_cc.sh first"; exit 
 usermod -aG crew "$CAPTAIN"
 usermod -aG crew ternid-cc
 
-# setgid dirs so everything new lands in the crew group automatically
-install -d -m 2775 -g crew "$BASE" "$BASE/tools" \
-                           "$BASE/spool/pool" "$BASE/spool/directory" \
-                           "$BASE/inbox/pool" "$BASE/inbox/directory"
+# W2 (CF5 re-gate): the CODE dirs are root-owned and NOT crew-writable — the code
+# CC's key runs must change only by a root install. Only the DROP-BOXES (spool/,
+# inbox/) are crew-writable + setgid, and they hold sealed envelopes + public cards,
+# never code.
+install -d -m 0755 "$BASE" "$BASE/tools"
+install -d -m 2775 -g crew "$BASE/spool" "$BASE/spool/pool" "$BASE/spool/directory" \
+                           "$BASE/inbox" "$BASE/inbox/pool" "$BASE/inbox/directory"
 
-# 1. the mail tools — a LOCAL copy (no internet; ternid-cc runs hsend from here)
+# 1. the mail tools — a LOCAL copy (no internet; ternid-cc runs hsend from here).
+#    Root-owned, world-readable, NOT group-writable (W2): tools change by root only.
 cp -a "$REPO_SRC/tools/"*.py "$BASE/tools/"
-chgrp -R crew "$BASE/tools"; chmod -R g+rwX "$BASE/tools"
+chown -R root:root "$BASE/tools"
+find "$BASE/tools" -type d -exec chmod 0755 {} +
+find "$BASE/tools" -type f -exec chmod 0644 {} +
 
 # 2. a venv with the mail-chain deps (the only networked step). pyrage = age sealing;
 #    cryptography = the Ed25519/X25519 keys keyholder.py uses. BOTH are required.
@@ -37,13 +43,17 @@ fi
 "$BASE/venv/bin/pip" install --quiet pyrage cryptography || {
     echo "!! dep install failed (offline?). Re-run this script when you have connectivity." >&2
     exit 2; }
-chgrp -R crew "$BASE/venv"; chmod -R g+rwX "$BASE/venv"
+# root-owned, world read/exec, NOT group-writable (W2): the venv CC runs changes by root only.
+chown -R root:root "$BASE/venv"
+find "$BASE/venv" -type d -exec chmod 0755 {} +
+find "$BASE/venv" -type f -exec chmod go-w {} +
 
 echo "OK — /opt/ternoo up:"
-echo "   tools/            (mail code, crew-readable)"
-echo "   venv/             (python + pyrage, crew-readable)"
-echo "   spool/{pool,directory}   outgoing — ternid-cc seals here, carrier drains it"
-echo "   inbox/{pool,directory}   incoming — carrier mirrors here for ternid-cc to open"
-echo "All group 'crew', setgid. Your user and ternid-cc are both in crew."
+echo "   tools/            (mail code — root-owned, world-read; W2: NOT crew-writable)"
+echo "   venv/             (python + deps — root-owned, world read/exec; W2: NOT crew-writable)"
+echo "   spool/{pool,directory}   outgoing — ternid-cc seals here, carrier drains it (crew-writable)"
+echo "   inbox/{pool,directory}   incoming — carrier mirrors here for ternid-cc to open (crew-writable)"
+echo "Code (tools/, venv/) is root-owned and read-only to crew; only the sealed-envelope"
+echo "drop-boxes (spool/, inbox/) are crew-writable + setgid. You and ternid-cc are both in crew."
 echo "NOTE: group membership applies to NEW logins — I'll account for that in the wrapper."
 echo "Next: I wire the carrier to drain spool/ + mirror inbox/, adapt hsend to this env, then you mint CC's key."
