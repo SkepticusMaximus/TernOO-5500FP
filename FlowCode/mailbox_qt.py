@@ -38,6 +38,7 @@ os.makedirs(OUTBOX, exist_ok=True)
 SEATS = ["Stevo", "CC", "CCC", "CF5", "CAI", "CO5", "Professor"]
 UID = Qt.ItemDataRole.UserRole
 SORT_ROLE = int(Qt.ItemDataRole.UserRole) + 1                  # epoch stashed for chronological sort
+URGENT_ROLE = int(Qt.ItemDataRole.UserRole) + 2                # g152: urgency stashed so urgent rows pin to the top
 SETTINGS = os.path.expanduser("~/.config/ternoo/mail-settings.json")
 
 # date-format presets (label shown in Settings -> strftime pattern). Default = Australian 12h.
@@ -99,8 +100,16 @@ def notify_on():
 
 class _TimeItem(QTableWidgetItem):
     """A Date cell that sorts by the epoch stashed in SORT_ROLE, not by its shown text — so
-    DD/MM/YYYY (or any format) still sorts newest-to-oldest correctly."""
+    DD/MM/YYYY (or any format) still sorts newest-to-oldest correctly.
+
+    g152: urgency is the PRIMARY sort key — an urgent letter outranks every non-urgent one
+    regardless of date, so urgent mail floats to the top of the default newest-first list.
+    Within each group (urgent / not), the epoch orders them chronologically as before."""
     def __lt__(self, other):
+        su = 1 if self.data(URGENT_ROLE) else 0
+        ou = 1 if other.data(URGENT_ROLE) else 0
+        if su != ou:
+            return su < ou                                 # non-urgent (0) < urgent (1) -> urgent on top (desc sort)
         return (self.data(SORT_ROLE) or 0) < (other.data(SORT_ROLE) or 0)
 
 
@@ -1166,6 +1175,16 @@ class MailApp(QMainWindow):
                     f = cell.font(); f.setItalic(True); cell.setFont(f)
                     cell.setToolTip("Sealed — not yet pushed to the wire. "
                                     "The carrier ships it within ~3 min; it is NOT yet delivered.")
+            if m.get("urgent"):                               # g152: urgent — red row + pinned to the top
+                tcell.setData(URGENT_ROLE, True)              # drives the _TimeItem auto-pin (above)
+                subj = self.table.item(row, 3)
+                subj.setText("● " + subj.text())              # a red dot indicator (red via the foreground below)
+                red = QColor("#e5484d")
+                for col in range(4):
+                    cell = self.table.item(row, col)
+                    cell.setForeground(red)                   # red wins over the amber pending tint
+                    f = cell.font(); f.setBold(True); cell.setFont(f)
+                    cell.setToolTip("URGENT — flagged by the sender; pinned to the top of the list.")
         self.table.setSortingEnabled(True)
         s = load_settings()                                     # g97: restore the saved sort
         self._loading = True
@@ -1187,10 +1206,15 @@ class MailApp(QMainWindow):
             npend += self.agent.unsent_to_wire()                # direct path: committed, not yet pushed
         except Exception:
             pass
+        nurgent = sum(1 for m in raw if m.get("urgent") and not m.get("sent"))   # g152: urgent letters to me
         al = self.agent.alarms() if hasattr(self.agent, "alarms") else []   # M2/H3 tripwires
         if al:
             self.status.setText("⚠ " + " · ".join(al))
             self.status.setStyleSheet("color:#ffb0b0;font-weight:bold;")
+        elif nurgent:                                           # g152: urgent outranks pending in the status line
+            tail = "  ·  ⧖ %d sealed" % npend if npend else ""
+            self.status.setText("%s  ·  ● %d URGENT%s" % (base, nurgent, tail))
+            self.status.setStyleSheet("color:#e5484d;font-weight:bold;")
         elif npend:
             self.status.setText("%s  ·  ⧖ %d sealed, NOT yet on the wire (carrier pushes every 3 min)" % (base, npend))
             self.status.setStyleSheet("color:#d9a441;font-weight:bold;")

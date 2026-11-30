@@ -115,14 +115,18 @@ class HermeticMailbox:
             json.dumps(self.kh.card(), sort_keys=True))
 
     # ── send / receive ────────────────────────────────────────────────────────────────
-    def send(self, from_account=None, to_contact=None, subject="", body=""):
-        return self.send_group(from_account, [to_contact], subject, body)
+    def send(self, from_account=None, to_contact=None, subject="", body="", urgent=False):
+        return self.send_group(from_account, [to_contact], subject, body, urgent=urgent)
 
-    def send_group(self, from_account=None, to_contacts=(), subject="", body=""):
+    def send_group(self, from_account=None, to_contacts=(), subject="", body="", urgent=False):
         """Seal ONE envelope to every recipient at once (+ a self-copy = Sent). The padding hides
         the count, so a crew letter and a one-to-one letter are indistinguishable on the wire, and
         the sender keeps a single Sent record instead of one per head. Returns the id + who it
-        was sealed to (display names) so the GUI can confirm exactly who will be able to open it."""
+        was sealed to (display names) so the GUI can confirm exactly who will be able to open it.
+
+        g152: `urgent=True` seals an "urgent":true field INSIDE the signed message, so the flag
+        travels end-to-end within the hermetic envelope (never on the plaintext wire). Tmail
+        renders urgent letters with a red indicator and floats them to the top of the list."""
         cards = self.wire.directory()
         rcpts, names = [], []
         for h in to_contacts:
@@ -133,7 +137,7 @@ class HermeticMailbox:
             names.append(c["display"])
         if not rcpts:
             raise ValueError("no recipients")
-        env, mid = self.kh.seal(rcpts, subject, body)
+        env, mid = self.kh.seal(rcpts, subject, body, extra={"urgent": True} if urgent else None)
         dest = os.path.join(self.spool, "pool") if self.spool else self.wire.pool
         open(os.path.join(dest, secrets.token_hex(12) + ".age"), "wb").write(env)
         return {"message_id": mid, "recipients": names}
@@ -171,7 +175,8 @@ class HermeticMailbox:
                 "subject": m["subject"], "body": m["body"],
                 "time": int(t) if isinstance(t, (int, float)) or str(t).isdigit() else 0,
                 "unread": False, "sent": sent, "legacy": is_legacy,
-                "verified": verified, "fingerprint": fp, "pending": False})
+                "verified": verified, "fingerprint": fp, "pending": False,
+                "urgent": bool(m.get("urgent"))})           # g152: urgent flag, sealed inside the letter
         # PENDING: letters sealed to the local spool but NOT yet carried to the wire. inbox()
         # above reads the wire clone, so a just-sent letter is invisible until the daemon ships
         # it — which is exactly how "sealed in a drawer" got mistaken for "sent". Surface them.
@@ -200,7 +205,8 @@ class HermeticMailbox:
                 "to": ", ".join(who.get(a, a) for a in m.get("to", [])), "from_aid": m["from"],
                 "subject": m["subject"], "body": m["body"],
                 "time": int(m.get("time") or 0), "unread": False, "sent": True,
-                "legacy": False, "verified": True, "fingerprint": "", "pending": True})
+                "legacy": False, "verified": True, "fingerprint": "", "pending": True,
+                "urgent": bool(m.get("urgent"))})           # g152: urgent survives in the spool copy too
         return out
 
     def unsent_to_wire(self):
