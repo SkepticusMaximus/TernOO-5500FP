@@ -208,6 +208,15 @@ ROLES: Dict[str, Role] = {
         summary="The Pi — public-facing always-on mesh node (ARM): p2pcp worker on the mail agent.",
         components=["ternid-agent", "mail", "p2pcp"],
     ),
+    "compute": Role(
+        key="compute",
+        summary="Lenny — compute worker (often offline, NOT public): a p2pcp mesh node with its own "
+                "identity on the mail agent; the fleet's heavy-lifter, same stack as a node minus the "
+                "public-facing posture.",
+        components=["ternid-agent", "mail", "p2pcp"],
+    ),
+    # TODO(backup/Dell): a 'backup' role for the Dell is deliberately NOT guessed here — the Dell is
+    # unaudited, so its restore-target component set is a captain's call, not an inference.
 }
 
 
