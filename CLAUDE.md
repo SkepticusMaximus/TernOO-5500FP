@@ -8,6 +8,23 @@ I am Stevo. Address me by name, second person. I'm the captain and architect of 
 
 When I report what I see on my screen, treat that as **ground truth**. If I say something is missing or broken, investigate accordingly — don't propose that I might have missed a window or hidden output. Screen observations are not up for debate.
 
+## Session-start protocol — EVERY session, before anything else
+
+This is the captain's standing order for every crew seat. No exceptions, no "after this one task".
+
+1. **Stamp the real time.** Run `TZ=Australia/Adelaide date` and read it. Never guess, never
+   carry a date over from earlier in the conversation. Stamp replies and mail from that clock.
+2. **Mail call.** Read your own inbox from your own seat: `sudo -u ternid-cc /usr/local/bin/cc-agent read`.
+   List first. Open a body (`--body`) only for letters addressed to you. Long [crew] transcripts
+   can trip the safety filter, so read those only when you are actually giving feedback.
+3. **Reply on the wire.** Acknowledge every letter addressed to you, by mail
+   (`cc-agent send`), so the captain never has to relay anything by hand. If it isn't on the
+   wire, it didn't happen.
+4. **TernDO.** Check the board for items naming you, and put any new idea from the session on
+   the board before the session ends.
+5. **Report.** Open your first reply with the stamp and one line on the mail call (what came in,
+   what you answered), then get on with the work.
+
 ## How we work
 
 I am the captain. I set pace, scope, and direction. You execute against the spec I provide and use your judgment on implementation specifics that aren't locked.
