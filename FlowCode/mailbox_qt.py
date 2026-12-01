@@ -872,8 +872,13 @@ class MailApp(QMainWindow):
         hh.setStretchLastSection(True)
         self._loading = False
         hh.sortIndicatorChanged.connect(self._save_sort)     # g97: remember the user's chosen sort
+        # columns are user-resizeable — drag the header borders. Subject (the last
+        # section) still fills the remaining width. Sensible initial widths so the
+        # first open isn't cramped; the user's drags then stick for the session.
         for col in (0, 1, 2):
-            hh.setSectionResizeMode(col, QHeaderView.ResizeMode.ResizeToContents)
+            hh.setSectionResizeMode(col, QHeaderView.ResizeMode.Interactive)
+        for col, w in ((0, 160), (1, 130), (2, 130)):
+            self.table.setColumnWidth(col, w)
         self.table.itemSelectionChanged.connect(self._open)
         self.table.itemDoubleClicked.connect(self._table_dblclick)
         right.addWidget(self.table)
