@@ -873,12 +873,14 @@ class MailApp(QMainWindow):
         self._loading = False
         hh.sortIndicatorChanged.connect(self._save_sort)     # g97: remember the user's chosen sort
         # columns are user-resizeable — drag the header borders. Subject (the last
-        # section) still fills the remaining width. Sensible initial widths so the
-        # first open isn't cramped; the user's drags then stick for the session.
+        # section) still fills the remaining width. Widths persist across launches:
+        # any saved ones become the defaults, otherwise sensible initial sizes.
         for col in (0, 1, 2):
             hh.setSectionResizeMode(col, QHeaderView.ResizeMode.Interactive)
+        saved_w = load_settings().get("col_widths", {})
         for col, w in ((0, 160), (1, 130), (2, 130)):
-            self.table.setColumnWidth(col, w)
+            self.table.setColumnWidth(col, int(saved_w.get(str(col), w)))
+        hh.sectionResized.connect(self._save_col_widths)     # remember the user's drags
         self.table.itemSelectionChanged.connect(self._open)
         self.table.itemDoubleClicked.connect(self._table_dblclick)
         right.addWidget(self.table)
@@ -1061,6 +1063,16 @@ class MailApp(QMainWindow):
             return
         s = load_settings()
         s["sort_col"], s["sort_order"] = int(col), int(getattr(order, "value", order))
+        save_settings(s)
+
+    def _save_col_widths(self, idx, old, new):
+        """Persist the Date/From/To widths so the user's drags become the defaults next
+        launch. Subject (col 3) is stretch-last, so its changes — e.g. on window resize —
+        are ignored, and we skip while programmatically restoring."""
+        if getattr(self, "_loading", False) or idx not in (0, 1, 2):
+            return
+        s = load_settings()
+        s["col_widths"] = {str(c): self.table.columnWidth(c) for c in (0, 1, 2)}
         save_settings(s)
 
     def _names_for(self, handles, contacts):
