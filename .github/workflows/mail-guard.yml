@@ -1,0 +1,17 @@
+name: hermetic-mail-guard
+on: [push, pull_request]
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: No POBOX mail in this public repo (M5)
+        run: bash tools/guard_no_pobox.sh tracked
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install crypto deps
+        run: python -m pip install --quiet pyrage cryptography
+      - name: Hermetic-mail acceptance audit (CF5 §10)
+        run: python tools/mail_acceptance_audit.py
