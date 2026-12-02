@@ -579,6 +579,8 @@ class Compose(QDialog):
                 self.subj.setText(prefill["subject"])
             if prefill.get("body"):
                 self.body.setMarkdown(prefill["body"])        # show replies/drafts rendered, not raw
+        self.hold = QCheckBox("Hold — subject only in listings, body opened on purpose")
+        v.addWidget(self.hold)
         note = QLabel("Send goes live through the TernID agent — real, sealed, delivered. "
                       "Save draft keeps it local, untransmitted.")
         note.setStyleSheet("color:#e8c890;")
@@ -1459,7 +1461,7 @@ class MailApp(QMainWindow):
             if seal_confirm() and not self._confirm_seal(names):   # g96: confirm is toggleable
                 return
             res = self.agent.send_group(from_account=self.account, to_contacts=targets,
-                                        subject=subj_out, body=body)
+                                        subject=subj_out, body=body, hold=d.hold.isChecked())
             sealed = ", ".join(res.get("recipients", names)) if isinstance(res, dict) else ", ".join(names)
             QMessageBox.information(self, "Sealed & sent",
                                     "Sealed so ONLY these can ever open it:\n%s" % sealed)

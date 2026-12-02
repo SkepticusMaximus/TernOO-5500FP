@@ -18,6 +18,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from hermetic_wire import Wire
 from hermetic_store import LocalStore
+from hold_list import is_held
 from ternid_pins import classify, fingerprint, load_pins
 
 
@@ -115,10 +116,10 @@ class HermeticMailbox:
             json.dumps(self.kh.card(), sort_keys=True))
 
     # ── send / receive ────────────────────────────────────────────────────────────────
-    def send(self, from_account=None, to_contact=None, subject="", body="", urgent=False):
-        return self.send_group(from_account, [to_contact], subject, body, urgent=urgent)
+    def send(self, from_account=None, to_contact=None, subject="", body="", urgent=False, hold=False):
+        return self.send_group(from_account, [to_contact], subject, body, urgent=urgent, hold=hold)
 
-    def send_group(self, from_account=None, to_contacts=(), subject="", body="", urgent=False):
+    def send_group(self, from_account=None, to_contacts=(), subject="", body="", urgent=False, hold=False):
         """Seal ONE envelope to every recipient at once (+ a self-copy = Sent). The padding hides
         the count, so a crew letter and a one-to-one letter are indistinguishable on the wire, and
         the sender keeps a single Sent record instead of one per head. Returns the id + who it
@@ -126,7 +127,12 @@ class HermeticMailbox:
 
         g152: `urgent=True` seals an "urgent":true field INSIDE the signed message, so the flag
         travels end-to-end within the hermetic envelope (never on the plaintext wire). Tmail
-        renders urgent letters with a red indicator and floats them to the top of the list."""
+        renders urgent letters with a red indicator and floats them to the top of the list.
+
+        `hold=True` seals a "hold":true field the same way. A held letter's subject still shows,
+        marked [HOLD], but its body is kept out of bulk listings and alarm/debug output — see
+        hold_list.py. A recipient can also hold a letter locally after the fact, independent of
+        how it was sealed."""
         cards = self.wire.directory()
         rcpts, names = [], []
         for h in to_contacts:
@@ -137,7 +143,12 @@ class HermeticMailbox:
             names.append(c["display"])
         if not rcpts:
             raise ValueError("no recipients")
-        env, mid = self.kh.seal(rcpts, subject, body, extra={"urgent": True} if urgent else None)
+        extra = {}
+        if urgent:
+            extra["urgent"] = True
+        if hold:
+            extra["hold"] = True
+        env, mid = self.kh.seal(rcpts, subject, body, extra=extra or None)
         dest = os.path.join(self.spool, "pool") if self.spool else self.wire.pool
         open(os.path.join(dest, secrets.token_hex(12) + ".age"), "wb").write(env)
         return {"message_id": mid, "recipients": names}
@@ -176,7 +187,8 @@ class HermeticMailbox:
                 "time": int(t) if isinstance(t, (int, float)) or str(t).isdigit() else 0,
                 "unread": False, "sent": sent, "legacy": is_legacy,
                 "verified": verified, "fingerprint": fp, "pending": False,
-                "urgent": bool(m.get("urgent"))})           # g152: urgent flag, sealed inside the letter
+                "urgent": bool(m.get("urgent")),            # g152: urgent flag, sealed inside the letter
+                "hold": bool(m.get("hold")) or is_held(m["id"])})  # sealed OR locally held
         # PENDING: letters sealed to the local spool but NOT yet carried to the wire. inbox()
         # above reads the wire clone, so a just-sent letter is invisible until the daemon ships
         # it — which is exactly how "sealed in a drawer" got mistaken for "sent". Surface them.
@@ -206,7 +218,8 @@ class HermeticMailbox:
                 "subject": m["subject"], "body": m["body"],
                 "time": int(m.get("time") or 0), "unread": False, "sent": True,
                 "legacy": False, "verified": True, "fingerprint": "", "pending": True,
-                "urgent": bool(m.get("urgent"))})           # g152: urgent survives in the spool copy too
+                "urgent": bool(m.get("urgent")),            # g152: urgent survives in the spool copy too
+                "hold": bool(m.get("hold")) or is_held(m["id"])})
         return out
 
     def unsent_to_wire(self):

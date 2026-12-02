@@ -55,14 +55,16 @@ def resolve(mbx, names):
 
 
 def send_as(kh, to_names, subject, body, wire_path=WIRE, spool_path=None, push=None,
-            pins=None, store=None):
+            pins=None, store=None, hold=False):
     """Seal one envelope to every recipient (+ a self-copy). If spool_path is set (a walled-off
     crew seat), the envelope lands in the spool for the bridge + carrier to ship, and we do NOT
     git-push here. Otherwise (direct use) we push, like Tmail. `pins`/`store` default to the real
-    ones (None) in production; tests pass isolated ones. Returns (result, pushed)."""
+    ones (None) in production; tests pass isolated ones. `hold=True` seals the letter held — see
+    hold_list.py. Returns (result, pushed)."""
     mbx = HermeticMailbox(kh, wire_path, spool_path=spool_path, pins=pins, store=store)
     handles = resolve(mbx, to_names)
-    res = mbx.send_group(from_account=kh.aid, to_contacts=handles, subject=subject, body=body)
+    res = mbx.send_group(from_account=kh.aid, to_contacts=handles, subject=subject, body=body,
+                         hold=hold)
     do_push = (spool_path is None) if push is None else push
     if do_push:
         Wire(wire_path).sync(push=True)                      # same push Tmail does after a send
@@ -77,13 +79,15 @@ def main(argv=None):
     g.add_argument("--body")
     g.add_argument("--body-file")
     ap.add_argument("--no-push", action="store_true", help="seal into the clone; let the carrier push")
+    ap.add_argument("--hold", action="store_true",
+                    help="seal held: subject shows [HOLD], body only via hread --open ID")
     a = ap.parse_args(argv)
     body = a.body if a.body is not None else (
         open(a.body_file).read() if a.body_file else sys.stdin.read())
 
     kh = load_seat_key()
     res, pushed = send_as(kh, a.to.split(","), a.subject, body,
-                          spool_path=SPOOL, push=(False if a.no_push else None))
+                          spool_path=SPOOL, push=(False if a.no_push else None), hold=a.hold)
     tail = (", pushed to the wire" if pushed else
             ", sealed into the crew spool — the bridge + carrier ship it" if SPOOL else
             ", sealed (carrier pushes within 3 min)")
