@@ -45,6 +45,20 @@ def now():
     return datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
 
 
+def _high_water(seq, items):
+    """The next id must clear BOTH the stored seq and every id actually present.
+
+    seq alone is not trustworthy: any external writer that appends an item without
+    bumping it leaves seq lagging, and an id is then handed out twice. Ids are "g<n>";
+    anything that doesn't parse is ignored rather than crashing the load.
+    """
+    for it in items or []:
+        iid = str(it.get("id", ""))
+        if iid.startswith("g") and iid[1:].isdigit():
+            seq = max(seq, int(iid[1:]))
+    return seq
+
+
 # ── data layer (GUI-agnostic) ─────────────────────────────────────────────────
 class Store:
     def __init__(self):
@@ -60,7 +74,7 @@ class Store:
             raw = None
         if not (isinstance(raw, dict) and raw.get("version") == 2):
             raw = {"version": 2, "seq": 0, "items": []}
-        raw.setdefault("seq", len(raw.get("items", [])))
+        raw["seq"] = _high_water(raw.get("seq", 0), raw.get("items", []))
         for it in raw["items"]:
             it.setdefault("parent", None)
             it.setdefault("status", "pending")
@@ -93,7 +107,13 @@ class Store:
                     if it.get("id") not in have and it.get("id") not in self._deleted]
         if external:
             self.db.setdefault("items", []).extend(external)
-        self.db["seq"] = max(self.db.get("seq", 0), disk.get("seq", 0))
+        # Raise the water mark past the ids we just folded in, not merely past disk's seq.
+        # Without this the merge that EXISTS to protect externally-added tasks is what loses
+        # them: an external writer can leave seq lagging the real ids, and the next new_item
+        # then mints a duplicate id straight over a folded-in task. Hit for real on 02/12/2026
+        # (seq 154 on disk, a live g155 present — the next add would have been a second g155).
+        self.db["seq"] = _high_water(
+            max(self.db.get("seq", 0), disk.get("seq", 0)), self.db.get("items", []))
 
     def save(self):
         self._merge_external()

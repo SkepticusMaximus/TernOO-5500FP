@@ -150,8 +150,42 @@ pd.grab().save(props_png)
 chk("grabbed main PNG", os.path.getsize(main_png) > 2000, main_png)
 chk("grabbed props PNG", os.path.getsize(props_png) > 2000, props_png)
 
-# confirm the LIVE file is untouched
+# --- id high-water mark: a lagging seq must never mint a duplicate id ---------
+# Regression for 02/12/2026: disk carried seq=154 with a live g155, so the next add
+# would have handed out a second g155 — straight over an existing task. The merge
+# that exists to protect externally-added items was what lost them.
 import json
+
+chk("_high_water clears the real ids, not just seq", M._high_water(154, [{"id": "g155"}]) == 155)
+chk("_high_water survives non-numeric ids", M._high_water(3, [{"id": "x"}, {"id": "g9"}]) == 9)
+
+lag = os.path.join(tmp, "lagging.json")
+json.dump({"version": 2, "seq": 1,
+           "items": [{"id": "g1", "text": "a"}, {"id": "g7", "text": "b"}]},
+          open(lag, "w"))
+_prev = os.environ["TERNDO_STORE"]
+os.environ["TERNDO_STORE"] = lag
+M.STORE = lag
+st2 = M.Store()
+new_id = st2.new_item("minted against a lagging seq")
+ids2 = [i["id"] for i in st2.db["items"]]
+chk("new id clears every existing id", new_id == "g8", new_id)
+chk("no duplicate ids after the add", len(ids2) == len(set(ids2)), str(ids2))
+
+# and again through the external-merge path, where the bug actually bit
+st3 = M.Store()
+st3.db["items"] = [i for i in st3.db["items"] if i["id"] != "g7"]   # GUI hasn't seen g7
+st3.db["seq"] = 1
+st3._merge_external()                                               # folds g7 back in
+merged_id = st3.new_item("minted right after an external merge")
+ids3 = [i["id"] for i in st3.db["items"]]
+chk("merge raises the water mark past folded-in ids", merged_id == "g8", merged_id)
+chk("no duplicate ids after merge+add", len(ids3) == len(set(ids3)), str(ids3))
+
+os.environ["TERNDO_STORE"] = _prev
+M.STORE = _prev
+
+# confirm the LIVE file is untouched
 live_n = len(json.load(open(LIVE))["items"])
 chk("LIVE todo.json untouched", live_n == n0, f"live has {live_n}")
 
