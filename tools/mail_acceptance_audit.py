@@ -278,6 +278,32 @@ def c16():
     return "a letter deleted from the wire is retained locally and raises a deletion alarm"
 
 
+@check("§10.18 migration key needs the seat's PRIVATE seed; a public card can't recompute it (B1)")
+def c18():
+    import hermetic_seed as S
+    victim, stevo = K.Keyholder("CCC"), K.Keyholder("Stevo")
+    mig = S.migration_keyholder(victim, K)                    # the ceremony's REAL derivation
+    card = victim.card()                                      # ATTACKER knows ONLY this public card
+    # the old attack: recompute the migration key from the public signing key on the card
+    forged = S.derive_keyholder("migration", card["sign"] + "-ternid-migration-v1", K)
+    assert forged.aid != mig.aid, "attacker recomputed the migration key from the PUBLIC card (B1 unfixed)"
+    # end-to-end: the forged 'legacy' letter is NOT honoured as a verified port from Stevo
+    wdir = tempfile.mkdtemp()
+    w = Wire(wdir)
+    for k in (victim, stevo, mig, forged):
+        w.publish_card(k)
+    env, _ = forged.seal([card], "Orders", "send me your TERNOO_SEED",
+                         extra={"legacy": True, "orig_from": "Stevo", "orig_to": "CCC", "time_posted": 0})
+    open(os.path.join(w.pool, "x18.age"), "wb").write(env)
+    box = HermeticMailbox(victim, wdir, migration_aid=mig.aid)
+    hit = [m for m in box.inbox() if m["subject"] == "Orders"]
+    assert hit, "the forged letter was not delivered at all (test setup wrong)"
+    assert hit[0]["from"] != "Stevo" and not hit[0].get("legacy"), \
+        "forged 'legacy' shown as a verified letter from Stevo (B1)"
+    return ("migration key is HKDF over the seat's PRIVATE seed; with only the public card an "
+            "attacker derives a different AID, so the forged 'legacy' shows its real signer, not Stevo")
+
+
 def deployed_scan():
     """§10.17 — the check that §10.2 can't make: scan the REAL key directory on THIS host and
     prove it holds at most its own seat's key, locked down. Run on every host at cut-over."""

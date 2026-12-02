@@ -148,10 +148,12 @@ def run(pobox_dir=None):
         print("  history already on the wire for %s — not re-restoring (idempotent)" % SEAT)
         return kh, wire, 0
 
-    # First restore for this seat. The migration key is DERIVED from this seat's identity, so a
-    # container rebuild reproduces the SAME migration AID and the legacy stays honoured. Restore to
-    # THIS seat only — its own private copy, so it never duplicates into another seat's inbox.
-    migration = hermetic_seed.derive_keyholder("migration", kh.sign_pub_hex + "-ternid-migration-v1", K)
+    # First restore for this seat. The migration key is derived from this seat's PRIVATE signing
+    # seed (audit B1), so a container rebuild reproduces the SAME migration AID and the legacy stays
+    # honoured, yet NO ONE who only reads this seat's public card can recompute it and forge a
+    # "verified" legacy letter. Restore to THIS seat only — its own private copy, so it never
+    # duplicates into another seat's inbox.
+    migration = hermetic_seed.migration_keyholder(kh, K)
     wire.publish_card(migration)                             # published only so legacy signatures verify
     open(os.path.join(KEYS, "migration.aid"), "w").write(migration.aid)
     src = _history_src(pobox_dir)

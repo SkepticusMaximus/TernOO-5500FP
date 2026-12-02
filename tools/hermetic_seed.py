@@ -109,6 +109,21 @@ def derive_keyholder(display, secret, keyholder_module):
     return keyholder_module.Keyholder(display, sign_priv, enc_priv)
 
 
+def migration_keyholder(seat_kh, keyholder_module):
+    """The seat's migration keyholder, derived from its own PRIVATE signing seed (audit B1 fix).
+
+    The migration key signs a seat's restored "legacy" letters so a fresh restore shows them as
+    genuine ports. It must be reproducible by the seat ALONE after a container wipe, yet underivable
+    by anyone else. Deriving it from the seat's PUBLIC card (its signing pubkey, as the 20/11
+    ceremony did) failed the second half: anyone who could read the wire recomputed it and forged
+    "verified" legacy letters from the captain (audit B1, repro X7). Deriving from the PRIVATE seed
+    keeps the reproducibility (the seed itself is reproducible by the seat) and closes the forgery —
+    the public card no longer yields the migration key.
+    """
+    secret = seat_kh.sign_priv.private_bytes_raw().hex() + "-ternid-migration-v1"
+    return derive_keyholder("migration", secret, keyholder_module)
+
+
 def seed_from_env():
     """The captain-set per-seat secret, or None if this seat has no durable seed configured."""
     s = os.environ.get(ENV_SEED)
