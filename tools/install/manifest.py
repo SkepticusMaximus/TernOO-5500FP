@@ -195,7 +195,7 @@ COMPONENTS: Dict[str, Component] = {
 ROLES: Dict[str, Role] = {
     "workstation": Role(
         key="workstation",
-        summary="Huey / Lenny — full personal workstation: Tmail + TernDO + FlowCode, on the mail backend.",
+        summary="Huey — full personal workstation: Tmail + TernDO + FlowCode, on the mail backend.",
         components=["ternid-agent", "mail", "mail-bridge", "tmail", "terndo", "flowcode"],
     ),
     "clean-install-testbed": Role(
