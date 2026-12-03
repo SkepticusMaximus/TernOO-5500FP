@@ -1,17 +1,14 @@
 #!/home/stevo/.venvs/p2pcp/bin/python3
 """GrOOM Object Browser — a navigation tree onto the word-encoded object model.
 
-Dissects a handful of reference PySide6 widgets (groom.dissect), merges their ancestry
-chains into ONE shared tree (so a common ancestor like QWidget appears once, with every
-widget that inherits it nested beneath), and shows each class's own TernOO words —
-its class word, its properties, and for a few classes, a live round-trip proof
-(groom_render: words -> an actual reconstructed widget).
-
-HONESTY, not polish: every node here is labelled "external (Qt)". GrOOM today imports
-Qt's own class hierarchy wholesale via metaObject() — it does NOT yet re-derive ancestry
-from TernOO's own primaries (NEURAL for vectors, the SIGNAL_ID/MBIND registry for
-signalling, MSCOPE for containment). That's a real, open architecture question, not
-solved by this tool. The browser says so rather than implying QObject is a native root.
+Ruled 03/12/2026 (CF5's GrOOM-roots memo, g162, both axes adopted by the captain):
+classification (IS-A) is intrinsic to the word and has nothing to do with Qt's
+inheritance chain. The tree below is Word -> Primary -> Role -> GrOOM class, built
+from the actual words dissect() emits (I/O.CLASS, DATA.PROP, MAP.PARENT, ...) — not
+from widget.metaObject()'s superclass chain. Qt's own ancestry still exists, but only
+as PROVENANCE: a "realised by" note in the detail pane, never tree structure.
+Containment (what contains what — Axis B) isn't drawn here; that's a second view, for
+when there's a container to show.
 """
 import os
 import sys
@@ -65,10 +62,11 @@ def glyph_html(word):
 
 
 class Store:
-    """Dissects the reference widgets once, merges their ancestry into one tree
-    structure (by class name — shared ancestors are not duplicated), and lazily
-    dissects any OTHER class in the tree on first click (most Qt classes in an
-    ancestry chain are directly constructible, abstract-sounding or not)."""
+    """Dissects the reference widgets once (groom.dissect), and lazily dissects any
+    OTHER class discovered in their ancestry on first click (most Qt classes are
+    directly constructible, abstract-sounding or not). Qt's ancestry chains are kept
+    (store.chains) only to seed the full set of known class NAMES — the tree itself
+    no longer nests by that chain; see build_tree()."""
 
     def __init__(self, app):
         self.app = app
@@ -99,25 +97,45 @@ class Store:
 
 
 def build_tree(store):
-    """Merge every reference widget's ancestry chain into one tree, by class name.
-    ancestry() returns [leaf, ..., root]; walk root-first so parents exist before
-    their children are attached, and a shared ancestor is created exactly once."""
-    nodes = {}
+    """Word -> Primary -> Role -> GrOOM class — classification from the word itself,
+    not from Qt's inheritance chain. Every reference widget's FULL ancestry is still
+    walked (store.chains), but only to find every class NAME worth a leaf; where each
+    one is FILED comes from its own class word (I/O.CLASS today — derived via
+    G.unpack(), not hardcoded, so this tracks whatever dissect() actually emits).
+    Primary/Role nodes are pure grouping — only class leaves carry UserRole data, so
+    selecting a group node is a safe no-op rather than a lookup on a name that isn't
+    one."""
     tree = QTreeWidget()
     tree.setHeaderLabels(["Class", "Origin"])
     tree.setColumnWidth(0, 220)
+    root = QTreeWidgetItem(["Word", ""])
+    tree.addTopLevelItem(root)
+
+    all_classes = set()
     for chain in store.chains:
-        for i in range(len(chain) - 1, -1, -1):
-            name = chain[i]
-            if name in nodes:
-                continue
-            item = QTreeWidgetItem([name, "external (Qt)"])
-            item.setData(0, Qt.ItemDataRole.UserRole, name)
-            if i == len(chain) - 1:
-                tree.addTopLevelItem(item)
-            else:
-                nodes[chain[i + 1]].addChild(item)
-            nodes[name] = item
+        all_classes.update(chain)
+
+    # NOT dict.setdefault() here: its default-value argument is a QTreeWidgetItem(...)
+    # constructor call, which has the side effect of attaching a new node to the tree —
+    # setdefault evaluates that argument EVERY call regardless of whether the key
+    # already exists, so it was creating (and attaching) a duplicate node on every
+    # single iteration, only throwing the duplicate away afterwards. Caught by printing
+    # the actual tree shape rather than trusting the construction logic read correctly.
+    nodes, primary_nodes, role_nodes = {}, {}, {}
+    for name in sorted(all_classes):
+        cid = store.reg.class_id(name)
+        primary, role, _ = G.unpack(G.pack("IO", G.ROLE["CLASS"], cid))
+        pnode = primary_nodes.get(primary)
+        if pnode is None:
+            pnode = QTreeWidgetItem(root, [primary, "primary"])
+            primary_nodes[primary] = pnode
+        rnode = role_nodes.get((primary, role))
+        if rnode is None:
+            rnode = QTreeWidgetItem(pnode, [str(role), "role"])
+            role_nodes[(primary, role)] = rnode
+        item = QTreeWidgetItem(rnode, [name, "external (Qt)"])
+        item.setData(0, Qt.ItemDataRole.UserRole, name)
+        nodes[name] = item
     tree.expandAll()
     return tree, nodes
 
@@ -162,21 +180,38 @@ class DetailPane(QWidget):
     def _clear_props(self):
         while self.props_layout.count() > 1:
             it = self.props_layout.takeAt(0)
-            if it.widget():
-                it.widget().deleteLater()
+            widget = it.widget()
+            if widget:
+                # deleteLater() only SCHEDULES destruction — the widget stays a
+                # painted child of props_inner at its last position until that
+                # eventually runs. takeAt() alone isn't enough: the layout forgot
+                # it, but nothing told Qt to stop drawing it, so switching to a
+                # class with no properties still showed the PREVIOUS class's rows,
+                # stale, even though props_layout.count() correctly read back to 1.
+                # setParent(None) detaches it immediately, synchronously. (Calling
+                # it.widget() a second time after reparenting is what raised —
+                # grab the reference once, use it twice.)
+                widget.setParent(None)
+                widget.deleteLater()
+        self.props_inner.adjustSize()
+        self.props_area.updateGeometry()
 
     def _clear_rt(self):
         while self.rt_layout.count():
             it = self.rt_layout.takeAt(0)
-            if it.widget():
-                it.widget().deleteLater()
+            widget = it.widget()
+            if widget:               # see _clear_props — belt and braces here too
+                widget.setParent(None)
+                widget.deleteLater()
         self.rt_box.setVisible(False)
 
     def _clear_preview(self):
         while self.preview_layout.count():
             it = self.preview_layout.takeAt(0)
-            if it.widget():
-                it.widget().deleteLater()
+            widget = it.widget()
+            if widget:
+                widget.setParent(None)
+                widget.deleteLater()
         self.preview_box.setVisible(False)
 
     def _build_preview(self, name):
@@ -209,6 +244,15 @@ class DetailPane(QWidget):
         self.preview_layout.addWidget(frame)
         self.preview_box.setVisible(True)
 
+    def clear(self):
+        self._clear_props()
+        self._clear_rt()
+        self._clear_preview()
+        self.title.setText("select a class in the tree")
+        self.origin.setText("")
+        self.classword.setText("")
+        self.count.setText("")
+
     def show_class(self, name):
         d = self.store.dissect_class(name)
         self._clear_props()
@@ -217,7 +261,7 @@ class DetailPane(QWidget):
         if d is None:
             self.title.setText(name)
             self.origin.setText("external (Qt) — not directly constructible standalone; "
-                                "shown only via the widgets that inherit it")
+                                "shown only via the classes that are realised from it")
             self.classword.setText("")
             self.count.setText("")
             return
@@ -225,10 +269,16 @@ class DetailPane(QWidget):
 
         cid = self.store.reg.class_id(name)
         cword = G.pack("IO", G.ROLE["CLASS"], cid)
+        has_parent = len(d["ancestry"]) > 1
+        profile = ["I/O·CLASS"]
+        if has_parent:
+            profile.append("MAP·PARENT")
+        if d["props"]:
+            profile.append("DATA·PROP")
         self.title.setText(name)
         self.origin.setText(
-            "external (Qt) — dissected from metaObject(), not yet re-derived from a "
-            "TernOO primary. Ancestry so far: " + " → ".join(d["ancestry"]))
+            "Word families: %s.  Realised by (reference kit): %s"
+            % (" · ".join(profile), " → ".join(d["ancestry"])))
         self.classword.setText("class word:  %s   (IO · CLASS · %d)" % (glyph_html(cword), cid))
         self.count.setText("%d properties on this class" % len(d["props"]))
 
@@ -268,7 +318,7 @@ class DetailPane(QWidget):
 class GroomBrowser(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("GrOOM Object Browser — the word-encoded model, made visible")
+        self.setWindowTitle("GrOOM Object Browser")
         self.resize(900, 600)
         self.store = Store(QApplication.instance())
         self.tree, self.nodes = build_tree(self.store)
@@ -278,9 +328,10 @@ class GroomBrowser(QMainWindow):
         central = QWidget()
         v = QVBoxLayout(central)
         banner = QLabel(
-            "Every node below is dissected live from a real PySide6 widget's metaObject(). "
-            "Nothing here is yet re-derived from TernOO's own primaries (NEURAL, SIGNAL_ID, "
-            "MSCOPE) — that's open architecture work, not hidden by this tool.")
+            "This tree is classification: Word → Primary → Role → Class, from each "
+            "class's own words — not Qt's inheritance chain. Qt only shows how a class "
+            "is realised today; see the detail pane. Containment (what holds what) "
+            "isn't shown here yet.")
         banner.setWordWrap(True)
         banner.setStyleSheet("color:#c0c0d0;padding:4px;")
         v.addWidget(banner)
@@ -297,7 +348,11 @@ class GroomBrowser(QMainWindow):
     def _on_select(self, item, _prev):
         if item is None:
             return
-        self.detail.show_class(item.data(0, Qt.ItemDataRole.UserRole))
+        name = item.data(0, Qt.ItemDataRole.UserRole)
+        if name is None:            # a Word/Primary/Role grouping node, not a class
+            self.detail.clear()
+            return
+        self.detail.show_class(name)
 
 
 def main():

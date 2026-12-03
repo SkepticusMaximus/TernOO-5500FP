@@ -1,5 +1,10 @@
 #!/home/stevo/.venvs/p2pcp/bin/python3
-"""Headless + off-screen proof for groom_browser.py. Never opens a real window."""
+"""Headless + off-screen proof for groom_browser.py. Never opens a real window.
+
+Rewritten 03/12/2026 for the GrOOM-roots ruling (g162): the tree is now
+Word -> Primary -> Role -> Class, built from each class's own words, not from Qt's
+inheritance chain (demoted to a "realised by" provenance line in the detail pane).
+"""
 import os
 import sys
 import tempfile
@@ -25,28 +30,52 @@ w = B.GroomBrowser()
 w.show()
 app.processEvents()
 
-chk("tree has exactly one shared root", w.tree.topLevelItemCount() == 1)
-chk("root is QObject (the true Qt root, not a widget)",
-    w.tree.topLevelItem(0).text(0) == "QObject")
-chk("ancestry merges, not duplicated",
-    len(w.nodes) < sum(len(c) for c in w.store.chains),
-    f"{len(w.nodes)} merged nodes vs {sum(len(c) for c in w.store.chains)} raw chain entries")
-for shared in ("QWidget", "QAbstractButton", "QFrame"):
-    chk(f"shared ancestor present once: {shared}", shared in w.nodes)
+# ── structure: Word -> Primary -> Role -> Class, classification from the word itself ──
+chk("tree has exactly one root", w.tree.topLevelItemCount() == 1)
+root = w.tree.topLevelItem(0)
+chk("root is 'Word'", root.text(0) == "Word")
+chk("exactly one Primary node (only I/O.CLASS words exist today — a regression test "
+    "for a real bug: dict.setdefault()'s default argument is evaluated eagerly even "
+    "when the key already exists, so the first version of this created a duplicate "
+    "Primary/Role node on every single class instead of reusing one)",
+    root.childCount() == 1, "got %d" % root.childCount())
+primary_node = root.child(0)
+chk("that Primary is IO", primary_node.text(0) == "IO")
+chk("exactly one Role node under it", primary_node.childCount() == 1,
+    "got %d" % primary_node.childCount())
+role_node = primary_node.child(0)
+chk("that Role is CLASS", role_node.text(0) == "CLASS")
+chk("13 classes, flat, no ancestry nesting",
+    role_node.childCount() == 13, "got %d" % role_node.childCount())
+for shared in ("QWidget", "QAbstractButton", "QFrame", "QObject"):
+    chk(f"class present exactly once: {shared}", shared in w.nodes)
 
+# selecting a grouping node (not a class) must be a safe no-op, not a crash
+w.tree.setCurrentItem(primary_node)
+app.processEvents()
+chk("selecting a Primary/Role grouping node clears the detail pane safely",
+    w.detail.title.text() == "select a class in the tree")
+
+# ── per-class detail: word-family profile + "realised by" as provenance, not IS-A ──
 w.tree.setCurrentItem(w.nodes["QTextEdit"])
 app.processEvents()
 chk("leaf class shows its own cumulative properties",
     w.detail.count.text().startswith("87 "), w.detail.count.text())
-chk("leaf class origin names it external (Qt)",
-    "external (Qt)" in w.detail.origin.text())
+chk("origin states the word-family profile", "Word families:" in w.detail.origin.text())
+chk("origin carries I/O·CLASS · MAP·PARENT · DATA·PROP for a normal class",
+    "I/O·CLASS" in w.detail.origin.text() and "MAP·PARENT" in w.detail.origin.text()
+    and "DATA·PROP" in w.detail.origin.text())
+chk("Qt's ancestry is demoted to provenance wording, not classification",
+    "Realised by (reference kit):" in w.detail.origin.text())
 chk("no round-trip panel for a class without a build_qt() path",
     not w.detail.rt_box.isVisible())
 
 w.tree.setCurrentItem(w.nodes["QObject"])
 app.processEvents()
-chk("true Qt root is honestly marked not-constructible",
+chk("the true Qt root is honestly marked not-constructible",
     "not directly constructible" in w.detail.origin.text())
+chk("QObject carries no word-family profile (nothing was dissected)",
+    "Word families:" not in w.detail.origin.text())
 
 w.tree.setCurrentItem(w.nodes["QLabel"])
 app.processEvents()
@@ -57,9 +86,24 @@ w.tree.setCurrentItem(w.nodes["QWidget"])
 app.processEvents()
 chk("a lazily-dissected shared ancestor still gets real property words",
     w.detail.count.text() != "" and "QWidget" not in B.REFERENCE_WIDGETS)
+chk("QWidget (root of its own chain today) still shows MAP·PARENT (-> QObject)",
+    "MAP·PARENT" in w.detail.origin.text())
 
-# live preview: every constructible class gets one, self-labelled, height-capped, and
-# NOT identical for two classes that would otherwise both render as an empty box
+# ── regression: switching FROM a populated class TO one with no data must actually
+# clear what's on screen, not just the layout's item count. Real bug, caught by
+# rendering and looking, not by trusting count() alone: deleteLater() only SCHEDULES
+# destruction, so the previous class's rows stayed visually painted (stale) even
+# though props_layout.count() had already read back down to 1. ──
+w.tree.setCurrentItem(w.nodes["QTextEdit"])
+app.processEvents()
+chk("QTextEdit populates the property list", w.detail.props_layout.count() > 1)
+w.tree.setCurrentItem(w.nodes["QObject"])
+app.processEvents()
+chk("switching to a class with no data actually empties the property list",
+    w.detail.props_layout.count() == 1, "count=%d" % w.detail.props_layout.count())
+
+# ── live preview: every constructible class gets one, self-labelled, height-capped,
+# and NOT identical for two classes that would otherwise both render as an empty box ──
 w.tree.setCurrentItem(w.nodes["QTextEdit"])
 app.processEvents()
 chk("live preview shown for a constructible class", w.detail.preview_box.isVisible())
@@ -79,6 +123,12 @@ w.tree.setCurrentItem(w.nodes["QObject"])
 app.processEvents()
 chk("no preview panel for a class that can't be constructed at all",
     not w.detail.preview_box.isVisible())
+
+# ── GUI wording: no shop-talk/boastful comparison framing (the captain's standing note) ──
+chk("no 'not just X, actually Y' comparison framing anywhere in the window",
+    "not just" not in w.windowTitle() and "not just" not in w.detail.preview_box.title())
+chk("no self-congratulatory 'proof' framing on the round-trip box",
+    "proof" not in w.detail.rt_box.title().lower())
 
 # off-screen grab (render to pixmap, no window shown)
 shotdir = os.environ.get("TERNDO_SHOT") or tempfile.mkdtemp(prefix="groom_browser_shots_")
