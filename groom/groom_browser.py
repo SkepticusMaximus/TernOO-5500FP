@@ -24,9 +24,11 @@ import groom_render as R
 from PySide6.QtWidgets import (QApplication, QMainWindow, QWidget, QTreeWidget,
                                QTreeWidgetItem, QVBoxLayout, QHBoxLayout, QLabel,
                                QSplitter, QGroupBox, QScrollArea, QFrame)
+from PySide6.QtGui import QIcon
 from PySide6.QtCore import Qt
 from PySide6 import QtWidgets as QtW
 
+ICON = os.path.join(os.path.dirname(HERE), "tools", "groom-browser.svg")
 GLY_COL = {-1: "#ff8a8a", 0: "#9a9aac", 1: "#7dd3a0"}
 
 # Shared with terndo_qt.py / wordexplorer_qt.py — same dark theme across every GrOOM
@@ -302,6 +304,11 @@ class GroomBrowser(QMainWindow):
 def main():
     os.environ.setdefault("QT_QPA_PLATFORM", os.environ.get("QT_QPA_PLATFORM", "xcb"))
     app = QApplication(sys.argv)
+    app.setApplicationName("GrOOM Object Browser")
+    app.setDesktopFileName("groom-browser")   # must match groom-browser.desktop's basename,
+                                               # or Cinnamon shows the running window with no
+                                               # icon even though the launcher icon is correct
+    app.setWindowIcon(QIcon(ICON))
     app.setStyleSheet(DARK)
     w = GroomBrowser()
     w.show()
