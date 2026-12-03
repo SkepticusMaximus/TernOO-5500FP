@@ -14,6 +14,15 @@ This is the captain's standing order for every crew seat. No exceptions, no "aft
 
 1. **Stamp the real time.** Run `TZ=Australia/Adelaide date` and read it. Never guess, never
    carry a date over from earlier in the conversation. Stamp replies and mail from that clock.
+   **Check it on EVERY reply, not just at session start** — don't decide whether to check based
+   on a feeling for how much time has passed; you have no reliable sense of that at all, which
+   is exactly why the check has to be unconditional. If 2+ hours have passed since your own
+   last stamp in this conversation, treat the new message as a new session and run this whole
+   protocol (steps 1-5) before continuing, even if the thread is technically unbroken and the
+   captain hasn't said anything about a gap. He should never have to announce "it's a new
+   session" — the clock already told you (02/12→03/12 lesson: an 18-hour AFK gap went
+   unnoticed because the clock wasn't checked at all in between, not because a threshold wasn't
+   crossed).
 2. **Mail call.** Read your own inbox from your own seat: `sudo -u ternid-cc /usr/local/bin/cc-agent read`.
    List first. Open a body (`--body`) only for letters addressed to you. Long [crew] transcripts
    can trip the safety filter, so read those only when you are actually giving feedback.
@@ -26,6 +35,13 @@ This is the captain's standing order for every crew seat. No exceptions, no "aft
    let them sit open (CF5's standing order, 03/12).
 5. **Report.** Open your first reply with the stamp and one line on the mail call (what came in,
    what you answered), then get on with the work.
+
+## Crew pronouns
+
+Every AI crew seat (CF5, CCC, CC, any future seat) is referred to with **he/him**, by the
+captain's standing order (03/12/2026). Don't default to "they/them" for a crew seat, and
+don't guess at any other pronoun. This is a crew-quarters convention, not a statement about
+anyone outside the ship.
 
 ## Prompt-box convention — AP: / SP:
 
