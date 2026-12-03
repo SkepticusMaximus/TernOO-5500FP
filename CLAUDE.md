@@ -21,9 +21,26 @@ This is the captain's standing order for every crew seat. No exceptions, no "aft
    (`cc-agent send`), so the captain never has to relay anything by hand. If it isn't on the
    wire, it didn't happen.
 4. **TernDO.** Check the board for items naming you, and put any new idea from the session on
-   the board before the session ends.
+   the board before the session ends. At a seat handover, or whenever the captain calls a tour,
+   also sweep the open roster for items that are stale or already done — flag them rather than
+   let them sit open (CF5's standing order, 03/12).
 5. **Report.** Open your first reply with the stamp and one line on the mail call (what came in,
    what you answered), then get on with the work.
+
+## Prompt-box convention — AP: / SP:
+
+When Stevo's client pre-fills a suggestion in his prompt box (grey text until he hits Tab),
+that text is NOT visible to you unless he sends it. He has no way to show you it was a
+suggestion rather than his own first thought — so when he wants you to know, he types it
+himself as `AP: "the suggested text"` (Auto Prompt) or `SP: "the suggested text"` (Suggested
+Prompt — he uses both terms for the same thing). That usually means he's asking for
+clarification on the suggestion, or is about to elaborate on it, not necessarily endorsing it
+outright. Treat an `AP:`/`SP:`-prefixed quote as "here's what my client suggested," distinct
+from his own wording.
+
+Found missing from CLAUDE.md entirely during a protocol audit (03/12) — he'd told a prior
+seat and it was never written down. If you notice another spoken-but-undocumented convention
+like this, add it here rather than let it depend on one session's memory.
 
 ## How we work
 
@@ -64,8 +81,8 @@ If something seems wider than the spec described, flag it rather than silently e
 - **Repo**: `~/dev/SkepticusMaximus/TernOO-5500FP`
 - **Architecture**: 24-trit balanced-ternary CPU (5500FP), 81 registers, word format 2+4+18 (T23 / T22-T19 / T18-T0)
 - **9 primaries** in the word architecture (per Language Audit): DATA, EXEC, MAP, NEURAL, I-O, plus reserved CRYPTO, OPEN_B, POOL, and one more — see `private/TernOO-Language-Audit.md` for the canonical reference
-- **Tabs in IDE**: Flow | GUI | Shell | Connectors | Lingo
-- **Status**: Phase 7b closed. Phase 7c-1 and 7c-2 complete (`name` property + name-based auto-wiring). Currently building toward Phase 7c-3 (Ctrl+click cross-tab nav), Phase 7c-4 (Pocket UX), Stage 8 (Sheet), Stage 9 (Shell command set), Stage 10 (native filesystem). Plus assorted UX polish bundles
+- **Tabs in IDE**: Flow | GUI | Sheet | Connectors | Shell | Text | Babble-Fish | Academy | Mesh-Chat | Documentation. (Lingo isn't its own tab — it's the Vocabulary/Translator toggle living inside Babble-Fish; the tab now called Shell still carries the old internal name `_lingo_view` from before that split.)
+- **Status**: Phase 7b closed. Phase 7c-1 through 7c-4b complete (`name` property, name-based auto-wiring, Ctrl+click cross-tab nav, Pocket UX for nested flow scopes) — the Flow tab is complete. Stage 8 (Sheet) and Stage 9 (Shell command set) are both landed. Stage 10 (native filesystem) is still ahead — genuinely conceptual, no design memo yet. Plus assorted UX polish bundles
 - **Test commands**:
   - `cd 5500fp && python3 widget_lib.py --test`
   - `python3 ternoo_gristmill.py --accept`
@@ -114,4 +131,4 @@ Housekeeping is never the middle ground. If a commit needs to happen, commit. If
 
 ---
 
-*Standing instructions. Read at every CC session start. Last updated 29 June 2026 — clarified commit default, repo housekeeping as CC's responsibility.*
+*Standing instructions. Read at every CC session start. Last updated 3 December 2026 — refreshed the stale tab list and phase status (7c-3/7c-4b, Stage 8, Stage 9 landed; Stage 10 ahead), added the stale-sweep step to session-start protocol.*
