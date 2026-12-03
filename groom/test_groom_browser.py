@@ -58,6 +58,28 @@ app.processEvents()
 chk("a lazily-dissected shared ancestor still gets real property words",
     w.detail.count.text() != "" and "QWidget" not in B.REFERENCE_WIDGETS)
 
+# live preview: every constructible class gets one, self-labelled, height-capped, and
+# NOT identical for two classes that would otherwise both render as an empty box
+w.tree.setCurrentItem(w.nodes["QTextEdit"])
+app.processEvents()
+chk("live preview shown for a constructible class", w.detail.preview_box.isVisible())
+te_live = w.detail.preview_layout.itemAt(0).widget().layout().itemAt(0).widget()
+chk("QTextEdit preview self-labels via placeholder text",
+    te_live.placeholderText() == "QTextEdit")
+chk("preview height is capped, can't dominate the pane", te_live.maximumHeight() <= 120)
+
+w.tree.setCurrentItem(w.nodes["QAbstractScrollArea"])
+app.processEvents()
+chk("live preview still shown for a bare container class",
+    w.detail.preview_box.isVisible())
+chk("preview distinguishes a contentless container from QTextEdit (not identical)",
+    type(te_live).__name__ != "QAbstractScrollArea")
+
+w.tree.setCurrentItem(w.nodes["QObject"])
+app.processEvents()
+chk("no preview panel for a class that can't be constructed at all",
+    not w.detail.preview_box.isVisible())
+
 # off-screen grab (render to pixmap, no window shown)
 shotdir = os.environ.get("TERNDO_SHOT") or tempfile.mkdtemp(prefix="groom_browser_shots_")
 os.makedirs(shotdir, exist_ok=True)

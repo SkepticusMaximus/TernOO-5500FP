@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <rect x="4" y="4" width="120" height="120" rx="22" fill="#1a1f2b" stroke="#5a82be" stroke-width="3"/>
+  <g stroke="#5a7090" stroke-width="2.5" fill="none">
+    <line x1="38" y1="50" x2="56" y2="68"/>
+    <line x1="72" y1="68" x2="90" y2="86"/>
+  </g>
+  <g font-family="DejaVu Sans Mono, monospace" font-weight="bold" text-anchor="middle">
+    <rect x="20" y="28" width="30" height="30" rx="6" fill="#15151f" stroke="#ff4d4d" stroke-width="2"/>
+    <text x="35" y="50" font-size="22" fill="#ff4d4d">&#8722;</text>
+    <rect x="54" y="46" width="30" height="30" rx="6" fill="#15151f" stroke="#3ddc6a" stroke-width="2"/>
+    <text x="69" y="68" font-size="22" fill="#3ddc6a">o</text>
+    <rect x="88" y="64" width="30" height="30" rx="6" fill="#15151f" stroke="#4d9dff" stroke-width="2"/>
+    <text x="103" y="86" font-size="22" fill="#4d9dff">+</text>
+  </g>
+</svg>

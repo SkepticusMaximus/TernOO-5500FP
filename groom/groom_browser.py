@@ -138,6 +138,10 @@ class DetailPane(QWidget):
         v.addWidget(self.classword)
         self.count = QLabel("")
         v.addWidget(self.count)
+        self.preview_box = QGroupBox("Live preview — not just the name, the actual widget")
+        self.preview_layout = QVBoxLayout(self.preview_box)
+        self.preview_box.setVisible(False)
+        v.addWidget(self.preview_box)
         props_box = QGroupBox("Property words")
         pv = QVBoxLayout(props_box)
         self.props_area = QScrollArea()
@@ -166,10 +170,48 @@ class DetailPane(QWidget):
                 it.widget().deleteLater()
         self.rt_box.setVisible(False)
 
+    def _clear_preview(self):
+        while self.preview_layout.count():
+            it = self.preview_layout.takeAt(0)
+            if it.widget():
+                it.widget().deleteLater()
+        self.preview_box.setVisible(False)
+
+    def _build_preview(self, name):
+        """A bare, freshly-constructed instance of the class itself — not a round-trip
+        through words, just what the thing actually looks like. Shown for every class
+        that can be constructed standalone; skipped for the genuinely abstract ones,
+        same test as dissect_class() already applies."""
+        ctor = getattr(QtW, name, None)
+        if ctor is None:
+            return
+        try:
+            live = ctor()
+        except Exception:
+            return
+        # A bare QTextEdit and a bare QAbstractScrollArea are otherwise visually
+        # IDENTICAL empty boxes — exactly the "just a name" problem this panel exists
+        # to fix. Self-label whatever can be, so the class is recognisable at a glance;
+        # cap the height so one widget can't dominate the pane and push everything
+        # else down (hit this with QTextEdit, which has no size hint of its own).
+        if hasattr(live, "setPlaceholderText"):
+            live.setPlaceholderText(name)
+        elif hasattr(live, "setText"):
+            live.setText(name)
+        live.setMinimumHeight(44)
+        live.setMaximumHeight(120)
+        frame = QFrame()
+        frame.setFrameShape(QFrame.Shape.Box)
+        fl = QVBoxLayout(frame)
+        fl.addWidget(live)
+        self.preview_layout.addWidget(frame)
+        self.preview_box.setVisible(True)
+
     def show_class(self, name):
         d = self.store.dissect_class(name)
         self._clear_props()
         self._clear_rt()
+        self._clear_preview()
         if d is None:
             self.title.setText(name)
             self.origin.setText("external (Qt) — not directly constructible standalone; "
@@ -177,6 +219,7 @@ class DetailPane(QWidget):
             self.classword.setText("")
             self.count.setText("")
             return
+        self._build_preview(name)
 
         cid = self.store.reg.class_id(name)
         cword = G.pack("IO", G.ROLE["CLASS"], cid)
