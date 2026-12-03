@@ -36,6 +36,11 @@ This is the captain's standing order for every crew seat. No exceptions, no "aft
 5. **Report.** Open your first reply with the stamp and one line on the mail call (what came in,
    what you answered), then get on with the work.
 
+**The clock hook.** `tools/hooks/session_clock.sh` runs before every prompt (via
+`.claude/settings.json`) and puts a `CLOCK:` line with the real time and the gap since the
+previous prompt into your context. When it says `NEW SESSION`, that is the captain's order,
+not a suggestion: steps 1-5 above, in that reply, stamp at the TOP.
+
 ## Crew pronouns
 
 Every AI crew seat (CF5, CCC, CC, any future seat) is referred to with **he/him**, by the
