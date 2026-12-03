@@ -98,22 +98,23 @@ class Store:
 
 def build_tree(store):
     """Word -> Primary -> Role -> GrOOM class — classification from the word itself,
-    not from Qt's inheritance chain. Every reference widget's FULL ancestry is still
-    walked (store.chains), but only to find every class NAME worth a leaf; where each
-    one is FILED comes from its own class word (I/O.CLASS today — derived via
-    G.unpack(), not hardcoded, so this tracks whatever dissect() actually emits).
-    Primary/Role nodes are pure grouping — only class leaves carry UserRole data, so
-    selecting a group node is a safe no-op rather than a lookup on a name that isn't
-    one."""
+    not from Qt's inheritance chain AS THE MODEL'S ROOT — Word/Primary/Role is the
+    root, not QObject. CF5's correction, 04/12: that does NOT mean the IS-A edges
+    between classes disappear. dissect() emits them as real MAP.PARENT words (a Label
+    genuinely is-a Frame), and GrOOM's own words say so — only the ROOT was wrong to
+    borrow from Qt, not the edges. So classes nest under the Role node by MAP.PARENT,
+    same shape as before CF5's first memo, just one level deeper: a class with no
+    known GrOOM parent (today: QObject, the top of every reference chain) hangs
+    directly under the Role node; everything else nests under its actual parent.
+    A subclass made in the browser later hangs under its base the same way — that's
+    the point. Primary/Role nodes are pure grouping — only class leaves carry UserRole
+    data, so selecting a group node is a safe no-op rather than a lookup on a name
+    that isn't one."""
     tree = QTreeWidget()
     tree.setHeaderLabels(["Class", "Origin"])
     tree.setColumnWidth(0, 220)
     root = QTreeWidgetItem(["Word", ""])
     tree.addTopLevelItem(root)
-
-    all_classes = set()
-    for chain in store.chains:
-        all_classes.update(chain)
 
     # NOT dict.setdefault() here: its default-value argument is a QTreeWidgetItem(...)
     # constructor call, which has the side effect of attaching a new node to the tree —
@@ -122,20 +123,30 @@ def build_tree(store):
     # single iteration, only throwing the duplicate away afterwards. Caught by printing
     # the actual tree shape rather than trusting the construction logic read correctly.
     nodes, primary_nodes, role_nodes = {}, {}, {}
-    for name in sorted(all_classes):
-        cid = store.reg.class_id(name)
-        primary, role, _ = G.unpack(G.pack("IO", G.ROLE["CLASS"], cid))
-        pnode = primary_nodes.get(primary)
-        if pnode is None:
-            pnode = QTreeWidgetItem(root, [primary, "primary"])
-            primary_nodes[primary] = pnode
-        rnode = role_nodes.get((primary, role))
-        if rnode is None:
-            rnode = QTreeWidgetItem(pnode, [str(role), "role"])
-            role_nodes[(primary, role)] = rnode
-        item = QTreeWidgetItem(rnode, [name, "external (Qt)"])
-        item.setData(0, Qt.ItemDataRole.UserRole, name)
-        nodes[name] = item
+    for chain in store.chains:
+        # ancestry() returns [leaf, ..., root-of-chain]; walk root-first so a shared
+        # ancestor's node exists before anything nests under it, and is created once.
+        for i in range(len(chain) - 1, -1, -1):
+            name = chain[i]
+            if name in nodes:
+                continue
+            cid = store.reg.class_id(name)
+            primary, role, _ = G.unpack(G.pack("IO", G.ROLE["CLASS"], cid))
+            pnode = primary_nodes.get(primary)
+            if pnode is None:
+                pnode = QTreeWidgetItem(root, [primary, "primary"])
+                primary_nodes[primary] = pnode
+            rnode = role_nodes.get((primary, role))
+            if rnode is None:
+                rnode = QTreeWidgetItem(pnode, [str(role), "role"])
+                role_nodes[(primary, role)] = rnode
+            item = QTreeWidgetItem([name, "external (Qt)"])
+            item.setData(0, Qt.ItemDataRole.UserRole, name)
+            if i == len(chain) - 1:
+                rnode.addChild(item)              # no known GrOOM parent — files under the Role
+            else:
+                nodes[chain[i + 1]].addChild(item)   # nests under its real MAP.PARENT
+            nodes[name] = item
     tree.expandAll()
     return tree, nodes
 

@@ -45,10 +45,23 @@ chk("exactly one Role node under it", primary_node.childCount() == 1,
     "got %d" % primary_node.childCount())
 role_node = primary_node.child(0)
 chk("that Role is CLASS", role_node.text(0) == "CLASS")
-chk("13 classes, flat, no ancestry nesting",
-    role_node.childCount() == 13, "got %d" % role_node.childCount())
+chk("13 classes total, reachable exactly once", len(w.nodes) == 13, "got %d" % len(w.nodes))
+
+# ── IS-A nesting via MAP.PARENT, CF5's correction 04/12: the ROOT of the model isn't
+# Qt, but the edges dissect() emits between classes are real GrOOM words and must
+# still nest the tree — a flat list under CLASS was a real regression, not a feature.
+chk("the class with no known GrOOM parent (QObject) hangs directly under the Role node",
+    role_node.childCount() == 1 and role_node.child(0).text(0) == "QObject")
+chk("QLabel nests under its real parent, QFrame (not flat under CLASS)",
+    w.nodes["QLabel"].parent().text(0) == "QFrame")
+chk("QPushButton nests under its real parent, QAbstractButton",
+    w.nodes["QPushButton"].parent().text(0) == "QAbstractButton")
+chk("QFrame nests under QWidget, which nests under QObject",
+    w.nodes["QFrame"].parent().text(0) == "QWidget"
+    and w.nodes["QWidget"].parent().text(0) == "QObject")
 for shared in ("QWidget", "QAbstractButton", "QFrame", "QObject"):
-    chk(f"class present exactly once: {shared}", shared in w.nodes)
+    chk(f"shared ancestor present exactly once (not duplicated per descendant): {shared}",
+        shared in w.nodes)
 
 # selecting a grouping node (not a class) must be a safe no-op, not a crash
 w.tree.setCurrentItem(primary_node)
