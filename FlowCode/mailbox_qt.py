@@ -1161,6 +1161,14 @@ class MailApp(QMainWindow):
 
     # ── message table ──
     def _reload(self):
+        # g95's auto-sync timer (default every 1 min) fires this unconditionally, so a full
+        # rebuild that didn't restore scroll + selection would blank the reading pane and drop
+        # the highlighted row under the captain mid-read — same bug TernDO fixed at g71/g129.
+        # Capture scroll + the selected letter's id first; restore both after the rebuild.
+        prev = self._sel_msg()
+        prev_id = prev.get("id") if prev else None
+        vbar = self.table.verticalScrollBar()
+        scroll = vbar.value()
         if self.folder == "Sent":
             raw = self._sent_msgs()
         elif self.folder == "Drafts":
@@ -1209,6 +1217,16 @@ class MailApp(QMainWindow):
         self._loading = True
         self.table.sortItems(int(s.get("sort_col", 0)), Qt.SortOrder(int(s.get("sort_order", 1))))
         self._loading = False
+        restored = False                                        # g95/g71-g129: reselect the same letter
+        if prev_id is not None:
+            for row in range(self.table.rowCount()):
+                cell = self.table.item(row, 0)
+                m = cell.data(UID) if cell else None
+                if m and m.get("id") == prev_id:
+                    self.table.selectRow(row)                   # fires itemSelectionChanged -> _open()
+                    restored = True
+                    break
+        vbar.setValue(scroll)
         if self.folder == "Inbox":                             # g95: notify on genuinely new mail
             cur = {m.get("id") for m in raw if not m.get("sent")}
             new = cur - self._seen_ids
@@ -1217,7 +1235,8 @@ class MailApp(QMainWindow):
                                        "%d new sealed letter%s" % (len(new), "" if len(new) == 1 else "s"),
                                        QSystemTrayIcon.MessageIcon.Information, 5000)
             self._seen_ids = cur
-        self.read.clear()
+        if not restored:                                        # only blank the pane if nothing to show
+            self.read.clear()
         n = self.table.rowCount()
         base = "%s · %s — %d message%s" % (self._me(), self.folder, n, "" if n == 1 else "s")
         npend = sum(1 for m in raw if m.get("pending"))         # spool path (daemon-backed seats)
