@@ -80,6 +80,23 @@ chk("origin states the word-family profile", "Word families:" in w.detail.origin
 chk("origin carries I/O·CLASS · MAP·PARENT · DATA·PROP for a normal class",
     "I/O·CLASS" in w.detail.origin.text() and "MAP·PARENT" in w.detail.origin.text()
     and "DATA·PROP" in w.detail.origin.text())
+
+# ── the pioneer composite (captain's order 4 of 4, 05/12): the class-word and
+# property-word lines are the SAME WordDisplay the Word Explorer uses, not this
+# pane's own glyph-rendering code — not just "the text looks right" but "it's
+# actually that class, not a hand-copy that can drift" ──
+chk("the class-word line is a real WordDisplay instance",
+    type(w.detail.classword_wd).__name__ == "WordDisplay")
+chk("it's in compact mode (no selector/decode crammed into a detail pane)",
+    w.detail.classword_wd.compact and w.detail.classword_wd.grp is None)
+expected_cword = B.G.pack("IO", B.G.ROLE["CLASS"], w.store.reg.class_id("QTextEdit"))
+chk("its value is the real class word, not a placeholder",
+    w.detail.classword_wd.value() == expected_cword)
+
+prop_row = w.detail.props_layout.itemAt(0).widget()
+prop_wd = [c for c in prop_row.findChildren(B.WordDisplay)]
+chk("each property row holds its own WordDisplay instance", len(prop_wd) == 1)
+chk("a property row's WordDisplay is compact too", prop_wd[0].compact)
 chk("Qt's ancestry is demoted to provenance wording, not classification",
     "Realised by (reference kit):" in w.detail.origin.text())
 chk("no round-trip panel for a class without a build_qt() path",

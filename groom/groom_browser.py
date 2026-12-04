@@ -18,7 +18,8 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(os.path.dirname(HERE), "tools"))
 import groom as G
 import groom_render as R
-from ternoo_theme import apply_theme                      # shared across every GrOOM/FlowCode app
+from ternoo_theme import apply_theme, theme_colors         # shared across every GrOOM/FlowCode app
+from word_display import WordDisplay                      # the pioneer composite (order 4 of 4)
 
 from PySide6.QtWidgets import (QApplication, QMainWindow, QWidget, QTreeWidget,
                                QTreeWidgetItem, QVBoxLayout, QHBoxLayout, QLabel,
@@ -28,7 +29,6 @@ from PySide6.QtCore import Qt
 from PySide6 import QtWidgets as QtW
 
 ICON = os.path.join(os.path.dirname(HERE), "tools", "groom-browser.svg")
-GLY_COL = {-1: "#ff8a8a", 0: "#9a9aac", 1: "#7dd3a0"}
 
 # Not special — any QtWidgets class name would dissect; these are just the ones
 # already proven, plus (captain's order, 05/12) the classes a theme editor is built
@@ -105,15 +105,6 @@ ROUND_TRIP_DEMO = {
     "QLineEdit": [("text", "STR", "typed via words"), ("enabled", "BOOL", True)],
     "QCheckBox": [("text", "STR", "checked via words"), ("checked", "BOOL", True)],
 }
-
-
-def glyph_html(word):
-    """24-trit strip as coloured HTML, matching the Word Explorer's palette."""
-    from groom import int_to_bt
-    out = []
-    for t in int_to_bt(word, 24):
-        out.append("<span style='color:%s'>%s</span>" % (GLY_COL[t], G.GLY[t]))
-    return "".join(out)
 
 
 class Store:
@@ -215,13 +206,25 @@ class DetailPane(QWidget):
         self.title.setStyleSheet("font-size:15px;font-weight:bold;")
         v.addWidget(self.title)
         self.origin = QLabel("")
-        self.origin.setStyleSheet("color:#e8a060;")
+        # Theme-aware, not a hardcoded hex: a fixed light-on-dark colour here was
+        # invisible the instant the shared theme (g163) picked up the captain's real
+        # Paper (Light) choice instead of GrOOM's old always-dark default — caught by
+        # actually rendering with his real theme, not assumed from how it looked under
+        # the one theme this pane used to be stuck with.
+        self.origin.setStyleSheet("color:%s;" % theme_colors()["accent"])
         self.origin.setWordWrap(True)
         v.addWidget(self.origin)
-        self.classword = QLabel("")
-        self.classword.setTextFormat(Qt.TextFormat.RichText)
-        self.classword.setStyleSheet("font-family:monospace;font-size:13px;")
-        v.addWidget(self.classword)
+        # The class word, shown with the SAME composite the Word Explorer uses
+        # (word_display.WordDisplay, compact strip) — captain's order 4 of 4, 05/12:
+        # the pioneer GrOOM-native class, reused here rather than this pane's own
+        # glyph-rendering QLabel.
+        cw_row = QHBoxLayout()
+        self.classword_wd = WordDisplay(value=0, compact=True)
+        cw_row.addWidget(self.classword_wd)
+        self.classword_label = QLabel("")
+        self.classword_label.setStyleSheet("font-family:monospace;font-size:13px;")
+        cw_row.addWidget(self.classword_label, 1)
+        v.addLayout(cw_row)
         self.count = QLabel("")
         v.addWidget(self.count)
         self.preview_box = QGroupBox("Preview")
@@ -320,7 +323,7 @@ class DetailPane(QWidget):
         self._clear_preview()
         self.title.setText("select a class in the tree")
         self.origin.setText("")
-        self.classword.setText("")
+        self.classword_label.setText("")
         self.count.setText("")
 
     def show_class(self, name):
@@ -332,7 +335,7 @@ class DetailPane(QWidget):
             self.title.setText(name)
             self.origin.setText("external (Qt) — not directly constructible standalone; "
                                 "shown only via the classes that are realised from it")
-            self.classword.setText("")
+            self.classword_label.setText("")
             self.count.setText("")
             return
         self._build_preview(name)
@@ -349,15 +352,24 @@ class DetailPane(QWidget):
         self.origin.setText(
             "Word families: %s.  Realised by (reference kit): %s"
             % (" · ".join(profile), " → ".join(d["ancestry"])))
-        self.classword.setText("class word:  %s   (IO · CLASS · %d)" % (glyph_html(cword), cid))
+        self.classword_wd.set_value(cword)
+        self.classword_label.setText("class word   (IO · CLASS · %d)" % cid)
         self.count.setText("%d properties on this class" % len(d["props"]))
 
         for pn in d["props"]:
             pid = self.store.reg.prop_id(pn)
             pword = G.pack("DATA", G.ROLE["PROP"], pid)
-            row = QLabel("%-28s %s   (DATA · PROP · %d)" % (pn, glyph_html(pword), pid))
-            row.setTextFormat(Qt.TextFormat.RichText)
-            row.setStyleSheet("font-family:monospace;font-size:12px;")
+            row = QWidget()
+            rl = QHBoxLayout(row)
+            rl.setContentsMargins(0, 0, 0, 0)
+            name_lbl = QLabel(pn)
+            name_lbl.setStyleSheet("font-family:monospace;font-size:12px;")
+            name_lbl.setFixedWidth(150)
+            rl.addWidget(name_lbl)
+            rl.addWidget(WordDisplay(value=pword, compact=True))
+            tail = QLabel("(DATA · PROP · %d)" % pid)
+            tail.setStyleSheet("font-family:monospace;font-size:12px;")
+            rl.addWidget(tail, 1)
             self.props_layout.insertWidget(self.props_layout.count() - 1, row)
 
         if name in ROUND_TRIP_DEMO:
@@ -403,7 +415,7 @@ class GroomBrowser(QMainWindow):
             "is realised today; see the detail pane. Containment (what holds what) "
             "isn't shown here yet.")
         banner.setWordWrap(True)
-        banner.setStyleSheet("color:#c0c0d0;padding:4px;")
+        banner.setStyleSheet("color:%s;padding:4px;" % theme_colors()["muted"])
         v.addWidget(banner)
         split = QSplitter()
         split.addWidget(self.tree)
