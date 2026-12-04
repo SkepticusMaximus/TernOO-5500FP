@@ -30,9 +30,13 @@ This is the captain's standing order for every crew seat. No exceptions, no "aft
    (`cc-agent send`), so the captain never has to relay anything by hand. If it isn't on the
    wire, it didn't happen.
 4. **TernDO.** Check the board for items naming you, and put any new idea from the session on
-   the board before the session ends. At a seat handover, or whenever the captain calls a tour,
-   also sweep the open roster for items that are stale or already done — flag them rather than
-   let them sit open (CF5's standing order, 03/12).
+   the board before the session ends. Every session-start pass over the board also checks: any
+   item marked **Urgent** priority, any item titled or stubbed **FIXME**, and a quick status-
+   change sanity check (nothing silently reverted or duplicated — the lagging-seq lesson,
+   02/12). Re-read **this file** itself each session too — a stale protocol line is a protocol
+   failure same as a missed letter (captain's order, 05/12). At a seat handover, or whenever the
+   captain calls a tour, also sweep the open roster for items that are stale or already done —
+   flag them rather than let them sit open (CF5's standing order, 03/12).
 5. **Report.** Open your first reply with the stamp and one line on the mail call (what came in,
    what you answered), then get on with the work.
 

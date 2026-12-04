@@ -583,7 +583,10 @@ class TernDO(QMainWindow):
         return it.data(0, UID) if it else None
 
     def _clicked(self, item, col):
-        if col == 1:                                      # click the Objective to cycle its status
+        if col == 2:                                      # click the Status glyph to cycle it —
+                                                            # NOT the Objective column (g169/g171):
+                                                            # clicking the title to read/select it
+                                                            # was silently mutating the status too
             iid = item.data(0, UID)
             self.store.cycle(iid)                          # persists (set_status saves)
             it = self.store.by_id(iid)

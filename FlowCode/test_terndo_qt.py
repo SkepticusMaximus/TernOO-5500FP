@@ -61,6 +61,17 @@ chk("props: text+status+notes atomic",
 st.undo_last()
 chk("undo reverts props", st.by_id(first)["text"] != "renamed via props")
 
+st.undo_last()                                  # undo the cycle too, so the next check starts clean
+row0 = w.tree.topLevelItem(0)
+before_status = st.by_id(first)["status"]
+w._clicked(row0, 1)                             # column 1 = Objective (the title) — read/select only
+chk("clicking the title does NOT change status (g169/g171)",
+    st.by_id(first)["status"] == before_status)
+w._clicked(row0, 2)                             # column 2 = Status — this is the one that cycles
+chk("clicking the Status glyph does cycle it",
+    st.by_id(first)["status"] != before_status)
+st.undo_last()
+
 tgt = st.db["items"][-1]["id"]
 before = len(st.db["items"])
 st.delete(tgt)
