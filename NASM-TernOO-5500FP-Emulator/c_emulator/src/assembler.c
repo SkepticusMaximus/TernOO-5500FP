@@ -140,6 +140,26 @@ static char *read_token(char *p, char *tok, int maxlen) {
     return p;
 }
 
+/* Decimal string -> int64, optional leading '-'. Replaces atoll(): wasi-libc's
+ * atoll/strtoll route through an internal number-scanner that needs the
+ * __multi3 compiler-rt builtin for 128-bit intermediates, which Ubuntu's
+ * clang-18 package doesn't ship for wasm32 (confirmed at link time, g176,
+ * 05/12/2026). This assembler only ever feeds it its own trusted literal
+ * tokens, never untrusted input, so a straightforward multiply-and-add loop
+ * is exactly equivalent for every value this is actually called with — not a
+ * workaround with different behaviour, the same parse with one fewer runtime
+ * dependency. Used on native too, not just wasm: one parser, not two to keep
+ * in sync. */
+static int64_t parse_decimal_i64(const char *s) {
+    int neg = 0;
+    if (*s == '-') { neg = 1; s++; }
+    else if (*s == '+') { s++; }
+    int64_t v = 0;
+    while (*s >= '0' && *s <= '9')
+        v = v * 10 + (*s++ - '0');
+    return neg ? -v : v;
+}
+
 /* Parse register: "R5" or "r5" -> 5 */
 static int parse_reg(const char *tok) {
     if (tok[0] == 'R' || tok[0] == 'r') {
@@ -164,7 +184,7 @@ static int64_t parse_imm(const char *tok) {
         }
         return val;
     }
-    return (int64_t)atoll(tok);
+    return parse_decimal_i64(tok);
 }
 
 /* -----------------------------------------------------------------------

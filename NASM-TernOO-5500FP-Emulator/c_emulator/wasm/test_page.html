@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TernOO-5500FP — WASM core test page</title>
+<style>
+  body { font-family: monospace; background: #1b1b1b; color: #ddd; padding: 2em; }
+  h1 { color: #9fd; font-size: 1.1em; }
+  button { font-family: monospace; padding: 0.4em 0.8em; margin: 0.2em; }
+  table { border-collapse: collapse; margin-top: 1em; }
+  td, th { border: 1px solid #444; padding: 0.3em 0.7em; text-align: left; }
+  #status { font-weight: bold; }
+  .pass { color: #7f7; }
+  .fail { color: #f77; }
+  pre { background: #000; padding: 0.8em; max-height: 240px; overflow: auto; }
+</style>
+</head>
+<body>
+<h1>TernOO-5500FP — WebAssembly core, no server (g176)</h1>
+<p id="status">loading ternoo.wasm…</p>
+
+<div>
+  <button id="btn-fib">assemble + run a Fibonacci loop → R11</button>
+  <button id="btn-step">load step-fixture, step×3</button>
+  <button id="btn-reset">reset</button>
+</div>
+
+<table id="regs"></table>
+<pre id="log"></pre>
+
+<script src="ternoo-loader.js"></script>
+<script>
+const statusEl = document.getElementById("status");
+const logEl = document.getElementById("log");
+const regsEl = document.getElementById("regs");
+
+function log(line) { logEl.textContent += line + "\n"; }
+
+function showRegs(core, which) {
+  regsEl.innerHTML = "<tr><th>reg</th><th>value</th></tr>" +
+    which.map(n => `<tr><td>R${n}</td><td>${core.readReg(n)}</td></tr>`).join("");
+}
+
+let core;
+
+async function main() {
+  core = await TernooCore.load("ternoo.wasm");
+  statusEl.textContent = "ternoo.wasm loaded — core ready, no server involved.";
+  statusEl.className = "pass";
+}
+
+// A Fibonacci loop as t5asm source, assembled by the core's OWN assembler —
+// no precomputed words here, so this button proves the whole pipeline (parse
+// -> assemble -> load -> run), not just a canned result. The byte-identical
+// correctness proof against native is test_wasm_parity.js (criterion 2); this
+// demo is for criterion 3 ("shows it running in a browser").
+const FIB_SRC = `
+LI R1, 0
+LI R2, 1
+LI R3, 30
+loop:
+BEQZ R3, done
+MOV R11, R2
+ADD R2, R1, R2
+MOV R1, R11
+SUBI R3, R3, 1
+JMP loop
+done:
+MOV R11, R2
+HALT
+`;
+
+document.getElementById("btn-fib").addEventListener("click", () => {
+  try {
+    core.reset();
+    const words = core.assemble(FIB_SRC);
+    if (!words) { log("assemble() failed — t5asm source above has a problem, not the core"); return; }
+    core.loadProgram(words);
+    core.run();
+    log(`ran ${words.length}-word program, ${core.cycles()} cycles, halted=${core.halted()}`);
+    showRegs(core, [1, 2, 3, 11]);
+  } catch (e) {
+    log("ERROR: " + e.message);
+  }
+});
+
+document.getElementById("btn-step").addEventListener("click", () => {
+  try {
+    core.reset();
+    // LI R10,7 / LI R11,5 / HALT — fixed length, loop-free, assembled fresh
+    // each click so this button also exercises the assembler, not just step().
+    const words = core.assemble("LI R10, 7\nLI R11, 5\nHALT\n");
+    core.loadProgram(words);
+    log(`halted before any step: ${core.halted()}`);
+    for (let i = 0; i < words.length; i++) core.step();
+    log(`halted after stepping ${words.length} instructions: ${core.halted()}`);
+    showRegs(core, [10, 11]);
+  } catch (e) {
+    log("ERROR: " + e.message);
+  }
+});
+
+document.getElementById("btn-reset").addEventListener("click", () => {
+  core.reset();
+  log("core reset");
+  regsEl.innerHTML = "";
+});
+
+main().catch(e => {
+  statusEl.textContent = "FAILED TO LOAD: " + e.message;
+  statusEl.className = "fail";
+});
+</script>
+</body>
+</html>

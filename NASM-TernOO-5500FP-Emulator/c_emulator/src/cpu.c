@@ -590,9 +590,19 @@ static void handle_syscall(cpu_t *cpu) {
             putchar((int)(arg & 0x7F));
             break;
         case SYS_READ_INT: {
+#ifdef __wasm__
+            /* No real console in a browser tab (g176, 05/12/2026) — and
+             * scanf's number-scanner needs __multi3, a compiler-rt builtin
+             * Ubuntu's clang package doesn't ship for wasm32. Leaving R2
+             * unchanged rather than reading nothing meaningful is honest:
+             * a program that depends on interactive stdin isn't in this
+             * bundle's scope ("programs come in as bytes from the page"),
+             * same reasoning as the PIGART stub. Native is untouched. */
+#else
             long long v;
             if (scanf("%lld", &v) == 1)
                 reg_write(cpu, 2, (int64_t)v);
+#endif
             break;
         }
         case SYS_EXIT:
