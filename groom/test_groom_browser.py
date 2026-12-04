@@ -45,7 +45,9 @@ chk("exactly one Role node under it", primary_node.childCount() == 1,
     "got %d" % primary_node.childCount())
 role_node = primary_node.child(0)
 chk("that Role is CLASS", role_node.text(0) == "CLASS")
-chk("13 classes total, reachable exactly once", len(w.nodes) == 13, "got %d" % len(w.nodes))
+chk("22 classes total, reachable exactly once (13 + the 6 theme-editor classes + "
+    "the colour-picker's own ancestor, QDialog)", len(w.nodes) == 22,
+    "got %d" % len(w.nodes))
 
 # ── IS-A nesting via MAP.PARENT, CF5's correction 04/12: the ROOT of the model isn't
 # Qt, but the edges dissect() emits between classes are real GrOOM words and must
@@ -136,6 +138,57 @@ w.tree.setCurrentItem(w.nodes["QObject"])
 app.processEvents()
 chk("no preview panel for a class that can't be constructed at all",
     not w.detail.preview_box.isVisible())
+
+
+def _preview_widget(w_):
+    return w_.detail.preview_layout.itemAt(0).widget().layout().itemAt(0).widget()
+
+
+# ── theme-editor classes (captain's order, 05/12): previews carry real sample data,
+# not an empty default — the thing CF5 flagged by name ("a QTreeView with a few
+# sample rows, not an empty box") ──
+w.tree.setCurrentItem(w.nodes["QComboBox"])
+app.processEvents()
+chk("QComboBox preview is seeded with sample items", _preview_widget(w).count() == 3)
+
+w.tree.setCurrentItem(w.nodes["QSlider"])
+app.processEvents()
+sl = _preview_widget(w)
+chk("QSlider preview is seeded with a real value, not 0",
+    sl.value() == 62 and sl.maximum() == 100)
+
+w.tree.setCurrentItem(w.nodes["QSpinBox"])
+app.processEvents()
+chk("QSpinBox preview is seeded with a real value", _preview_widget(w).value() == 42)
+
+w.tree.setCurrentItem(w.nodes["QGroupBox"])
+app.processEvents()
+gb = _preview_widget(w)
+chk("QGroupBox preview has a real title, not blank", gb.title() == "Appearance")
+chk("QGroupBox preview actually contains a child, not an empty frame",
+    gb.layout() is not None and gb.layout().count() > 0)
+
+w.tree.setCurrentItem(w.nodes["QRadioButton"])
+app.processEvents()
+rb = _preview_widget(w)
+chk("QRadioButton preview is seeded checked with real text",
+    rb.isChecked() and rb.text() == "Dark")
+
+w.tree.setCurrentItem(w.nodes["QTreeView"])
+app.processEvents()
+tv = _preview_widget(w)
+chk("QTreeView preview has a real model with sample rows, not an empty box",
+    tv.model() is not None and tv.model().rowCount() == 3)
+
+w.tree.setCurrentItem(w.nodes["QColorDialog"])
+app.processEvents()
+cd = _preview_widget(w)
+chk("QColorDialog gets real room, not the usual 120px cap — its own size hint "
+    "(522x418) would be mangled by that, not shown 'how it looks in use'. Qt's own "
+    "dialog layout asserts a bit more than the 320 requested (410, observed) rather "
+    "than honouring an exact cap — check what's actually true, not a number assumed "
+    "from the code alone.",
+    cd.maximumHeight() > 300)
 
 # ── GUI wording: no shop-talk/boastful comparison framing (the captain's standing note) ──
 chk("no 'not just X, actually Y' comparison framing anywhere in the window",

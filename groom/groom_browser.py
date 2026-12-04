@@ -21,7 +21,7 @@ import groom_render as R
 from PySide6.QtWidgets import (QApplication, QMainWindow, QWidget, QTreeWidget,
                                QTreeWidgetItem, QVBoxLayout, QHBoxLayout, QLabel,
                                QSplitter, QGroupBox, QScrollArea, QFrame)
-from PySide6.QtGui import QIcon
+from PySide6.QtGui import QIcon, QStandardItemModel, QStandardItem
 from PySide6.QtCore import Qt
 from PySide6 import QtWidgets as QtW
 
@@ -37,11 +37,73 @@ DARK = ("QWidget{background:#1a1f2b;color:#e6e6ec;}"
         "QTreeWidget{background:#15151f;border:1px solid #3a3a52;}"
         "QScrollArea{border:1px solid #3a3a52;}")
 
-# The six reference widgets the test suites already cover (groom/test_groom.py,
-# groom/test_groom_render.py). Not special — any QtWidgets class name would dissect;
-# these are just the ones already proven.
+# Not special — any QtWidgets class name would dissect; these are just the ones
+# already proven, plus (captain's order, 05/12) the classes a theme editor is built
+# from: QComboBox, QSlider, QSpinBox, QGroupBox, QRadioButton, and the colour-picker
+# approach. QColorDialog is the real Qt class, not a stand-in — see PREVIEW_MAX_HEIGHT
+# below for why its preview needs more room than the rest.
 REFERENCE_WIDGETS = ["QLabel", "QPushButton", "QLineEdit", "QCheckBox",
-                     "QTextEdit", "QTreeWidget"]
+                     "QTextEdit", "QTreeWidget", "QComboBox", "QSlider", "QSpinBox",
+                     "QGroupBox", "QRadioButton", "QColorDialog"]
+
+# A bare instance of these doesn't look like the widget "in use" — captain's order,
+# 05/12: previews must carry sample data, not an empty box. Each function mutates the
+# just-constructed live widget in place.
+def _seed_combo(w):
+    w.addItems(["Dark", "Light", "High contrast"])
+
+
+def _seed_slider(w):
+    w.setOrientation(Qt.Orientation.Horizontal)
+    w.setRange(0, 100)
+    w.setValue(62)
+
+
+def _seed_spin(w):
+    w.setRange(0, 100)
+    w.setValue(42)
+
+
+def _seed_groupbox(w):
+    w.setTitle("Appearance")
+    lay = QVBoxLayout(w)
+    lay.addWidget(QtW.QCheckBox("Match system theme"))
+
+
+def _seed_radio(w):
+    w.setText("Dark")
+    w.setChecked(True)
+
+
+def _seed_tree_widget(w):
+    w.setHeaderLabels(["Name", "Status"])
+    for row in (("alpha", "ready"), ("beta", "pending"), ("gamma", "done")):
+        QTreeWidgetItem(w, list(row))
+
+
+def _seed_tree_view(w):
+    model = QStandardItemModel()
+    model.setHorizontalHeaderLabels(["Name", "Status"])
+    for row in (("alpha", "ready"), ("beta", "pending"), ("gamma", "done")):
+        model.appendRow([QStandardItem(c) for c in row])
+    w.setModel(model)
+
+
+PREVIEW_SEED = {
+    "QComboBox": _seed_combo,
+    "QSlider": _seed_slider,
+    "QSpinBox": _seed_spin,
+    "QGroupBox": _seed_groupbox,
+    "QRadioButton": _seed_radio,
+    "QTreeWidget": _seed_tree_widget,
+    "QTreeView": _seed_tree_view,
+}
+
+# QColorDialog's own size hint is 522x418 — the usual 120px cap would mangle it into
+# something unrecognisable rather than "how it looks in use". Give it real room instead.
+# Qt's own dialog layout ends up asserting a bit more than this (410px, observed) rather
+# than honouring the cap exactly — checked by rendering, not assumed from the number here.
+PREVIEW_MAX_HEIGHT = {"QColorDialog": 320}
 
 # Classes groom_render.build_qt() actually knows how to reconstruct (its ctor map).
 ROUND_TRIP_DEMO = {
@@ -239,15 +301,19 @@ class DetailPane(QWidget):
             return
         # A bare QTextEdit and a bare QAbstractScrollArea are otherwise visually
         # IDENTICAL empty boxes — exactly the "just a name" problem this panel exists
-        # to fix. Self-label whatever can be, so the class is recognisable at a glance;
-        # cap the height so one widget can't dominate the pane and push everything
-        # else down (hit this with QTextEdit, which has no size hint of its own).
-        if hasattr(live, "setPlaceholderText"):
+        # to fix. Seed real sample content where that matters more than a label (a
+        # tree view with no rows, a combo with no items) — captain's order, 05/12:
+        # previews must look like the widget in use. Otherwise self-label whatever
+        # can be, so the class is recognisable at a glance even with no seed.
+        seed = PREVIEW_SEED.get(name)
+        if seed is not None:
+            seed(live)
+        elif hasattr(live, "setPlaceholderText"):
             live.setPlaceholderText(name)
         elif hasattr(live, "setText"):
             live.setText(name)
         live.setMinimumHeight(44)
-        live.setMaximumHeight(120)
+        live.setMaximumHeight(PREVIEW_MAX_HEIGHT.get(name, 120))
         frame = QFrame()
         frame.setFrameShape(QFrame.Shape.Box)
         fl = QVBoxLayout(frame)
