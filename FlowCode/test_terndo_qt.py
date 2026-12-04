@@ -12,7 +12,21 @@ LIVE_TL = os.path.expanduser("~/.config/ternoo/timeline.json")
 tmp = tempfile.mkdtemp()
 store = os.path.join(tmp, "todo.json")
 tline = os.path.join(tmp, "timeline.json")
-shutil.copy(LIVE, store)
+if os.path.exists(LIVE):
+    shutil.copy(LIVE, store)
+else:
+    # A clean machine (CF5's gate re-run, caught 05/12) has no board at all yet —
+    # a small fixture so this suite still proves the app works, not just that the
+    # captain's own box happens to have data on it.
+    import json
+    json.dump({"version": 2, "seq": 2, "items": [
+        {"id": "g1", "text": "FIXTURE objective one", "status": "pending", "parent": None,
+         "history": [{"ts": "2026-01-01 00:00:00", "status": "pending", "note": "fixture"}],
+         "notes": "", "staging": "", "assignees": [], "grants": [], "priority": 0, "area": ""},
+        {"id": "g2", "text": "FIXTURE objective two", "status": "progress", "parent": None,
+         "history": [{"ts": "2026-01-01 00:00:00", "status": "progress", "note": "fixture"}],
+         "notes": "", "staging": "", "assignees": [], "grants": [], "priority": 0, "area": ""},
+    ]}, open(store, "w"))
 if os.path.exists(LIVE_TL):
     shutil.copy(LIVE_TL, tline)
 os.environ["TERNDO_STORE"] = store
@@ -197,8 +211,12 @@ os.environ["TERNDO_STORE"] = _prev
 M.STORE = _prev
 
 # confirm the LIVE file is untouched
-live_n = len(json.load(open(LIVE))["items"])
-chk("LIVE todo.json untouched", live_n == n0, f"live has {live_n}")
+if os.path.exists(LIVE):
+    live_n = len(json.load(open(LIVE))["items"])
+    chk("LIVE todo.json untouched", live_n == n0, f"live has {live_n}")
+else:
+    chk("no live todo.json to begin with — vacuously untouched (fixture board was used)",
+        True)
 
 print("\n=== TERNDO-QT:", "PASS ✅ ===" if ok else "FAIL ❌ ===")
 sys.exit(0 if ok else 1)
