@@ -27,9 +27,13 @@ from PySide6.QtWidgets import (
 from PySide6.QtGui import QAction, QColor, QFont, QKeySequence, QShortcut, QBrush, QIcon
 from PySide6.QtCore import Qt
 
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(REPO, "tools"))
+from ternoo_theme import apply_theme                      # shared across every GrOOM/FlowCode app
+
 STORE = os.environ.get("TERNDO_STORE", os.path.expanduser("~/.config/ternoo/todo.json"))
 TLINE = os.environ.get("TERNDO_TLINE", os.path.expanduser("~/.config/ternoo/timeline.json"))
-ICON = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools", "terndo.svg")
+ICON = os.path.join(REPO, "tools", "terndo.svg")
 
 STATUSES = ["pending", "progress", "complete"]
 GLYPH = {"pending": "✓", "progress": "O", "complete": "X"}
@@ -698,21 +702,13 @@ class TernDO(QMainWindow):
         m.exec(self.tree.viewport().mapToGlobal(pos))
 
 
-DARK = ("QWidget{background:#1a1f2b;color:#e6e6ec;}"
-        "QLineEdit,QTextEdit,QComboBox,QListWidget,QTreeWidget{background:#15151f;"
-        "border:1px solid #3a3a52;}"
-        "QTreeWidget::item:selected{background:#2e466e;}"
-        "QPushButton{background:#2e466e;border:1px solid #5a82be;border-radius:4px;padding:3px 10px;}"
-        "QMenuBar,QMenu{background:#1e2431;} QMenu::item:selected{background:#2e466e;}")
-
-
 def main():
     app = QApplication(sys.argv)
     app.setApplicationName("TernDO")
     app.setApplicationDisplayName("TernDO")
     app.setDesktopFileName("terndo")          # match terndo.desktop -> Cinnamon groups + shows the running line
     app.setWindowIcon(QIcon(ICON))
-    app.setStyleSheet(DARK)
+    apply_theme(app)                          # shared with Tmail/Word Explorer/GrOOM Browser (g163)
     _f = app.font(); _f.setPointSizeF((_f.pointSizeF() if _f.pointSizeF() > 0 else 10) * 2); app.setFont(_f)  # ~2x text
     w = TernDO(Store())
     w.show()

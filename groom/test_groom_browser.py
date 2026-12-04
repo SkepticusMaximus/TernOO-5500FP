@@ -25,7 +25,7 @@ def chk(n, c, extra=""):
 
 
 app = QApplication([])
-app.setStyleSheet(B.DARK)
+B.apply_theme(app)
 w = B.GroomBrowser()
 w.show()
 app.processEvents()

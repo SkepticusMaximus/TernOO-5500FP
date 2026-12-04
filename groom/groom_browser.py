@@ -15,8 +15,10 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(os.path.dirname(HERE), "tools"))
 import groom as G
 import groom_render as R
+from ternoo_theme import apply_theme                      # shared across every GrOOM/FlowCode app
 
 from PySide6.QtWidgets import (QApplication, QMainWindow, QWidget, QTreeWidget,
                                QTreeWidgetItem, QVBoxLayout, QHBoxLayout, QLabel,
@@ -27,15 +29,6 @@ from PySide6 import QtWidgets as QtW
 
 ICON = os.path.join(os.path.dirname(HERE), "tools", "groom-browser.svg")
 GLY_COL = {-1: "#ff8a8a", 0: "#9a9aac", 1: "#7dd3a0"}
-
-# Shared with terndo_qt.py / wordexplorer_qt.py — same dark theme across every GrOOM
-# reference app, and the only one the glyph colours above are legible against.
-DARK = ("QWidget{background:#1a1f2b;color:#e6e6ec;}"
-        "QLineEdit,QTextEdit{background:#15151f;border:1px solid #3a3a52;}"
-        "QGroupBox{border:1px solid #3a3a52;margin-top:8px;padding-top:6px;}"
-        "QGroupBox::title{color:#9696a5;subcontrol-origin:margin;left:8px;}"
-        "QTreeWidget{background:#15151f;border:1px solid #3a3a52;}"
-        "QScrollArea{border:1px solid #3a3a52;}")
 
 # Not special — any QtWidgets class name would dissect; these are just the ones
 # already proven, plus (captain's order, 05/12) the classes a theme editor is built
@@ -440,7 +433,7 @@ def main():
                                                # or Cinnamon shows the running window with no
                                                # icon even though the launcher icon is correct
     app.setWindowIcon(QIcon(ICON))
-    app.setStyleSheet(DARK)
+    apply_theme(app)                          # shared with Tmail/TernDO/Word Explorer (g163)
     w = GroomBrowser()
     w.show()
     sys.exit(app.exec())

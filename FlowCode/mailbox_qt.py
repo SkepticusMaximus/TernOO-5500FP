@@ -29,6 +29,10 @@ from PySide6.QtGui import (QAction, QFont, QBrush, QColor, QIcon, QShortcut, QKe
 from PySide6.QtCore import Qt, Signal, QStringListModel, QTimer
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))   # repo root — portable across machines
+sys.path.insert(0, os.path.join(REPO, "tools"))
+from ternoo_theme import (THEMES, DEFAULT_THEME, COLOR_KEYS, theme_colors,       # shared
+                          build_qss, apply_theme, load_settings as load_theme_settings,
+                          save_settings as save_theme_settings)
 POBOX = os.path.join(REPO, "private", "POBOX")
 ICON = os.path.join(REPO, "tools", "pobox-mail.svg")
 OUTBOX = os.path.expanduser("~/.config/ternoo/mail-outbox")   # DRAFTS only — never transmitted
@@ -986,14 +990,17 @@ class MailApp(QMainWindow):
         sigf.setPlaceholderText("appended to new letters after a '-- ' line")
         form.addRow("Signature:", sigf)
 
-        # ── Appearance (g91): theme preset + per-element custom colours via Qt's picker ──
+        # ── Appearance (g91): theme preset + per-element custom colours via Qt's picker.
+        # Theme state is SHARED across every app (g163) — read/write the shared store,
+        # not this file's own mail-settings.json, or the two drift apart again. ──
         from PySide6.QtGui import QColor
         s0 = load_settings()
+        theme_s0 = load_theme_settings()
         themef = QComboBox()
         themef.addItems(list(THEMES.keys()))
-        themef.setCurrentText(s0.get("theme_name", DEFAULT_THEME))
+        themef.setCurrentText(theme_s0.get("theme_name", DEFAULT_THEME))
         form.addRow("Theme:", themef)
-        custom = dict(s0.get("theme_custom", {}) or {})
+        custom = dict(theme_s0.get("theme_custom", {}) or {})
         btns = {}
 
         def _cur(key):
@@ -1048,8 +1055,7 @@ class MailApp(QMainWindow):
         s["reading_pt"] = dict(FONT_SIZES).get(fontf.currentText(), DEFAULT_FONT_PT)
         s["seal_confirm"] = sealc.isChecked()
         s["signature"] = sigf.text().strip()
-        s["theme_name"] = themef.currentText()
-        s["theme_custom"] = custom
+        save_theme_settings({"theme_name": themef.currentText(), "theme_custom": custom})
         s["auto_read"] = autoread.isChecked()
         s["sync_min"] = [0, 1, 3, 5][syncf.currentIndex()]
         s["notify"] = notifyf.isChecked()
@@ -1606,55 +1612,12 @@ def _display(agent, account):
         return str(account)
 
 
-# ── Appearance (g91): curated themes + per-element custom colours via Qt's native picker ──
-THEMES = {
-    "TernOO Dark":   dict(bg="#1a1f2b", surface="#15151f", text="#e6e6ec", muted="#9696a5",
-                          accent="#3fd08f", sel="#2e466e", border="#3a3a52", link="#79b8ff"),
-    "Paper (Light)": dict(bg="#f3f3ee", surface="#ffffff", text="#20232a", muted="#6b6f7a",
-                          accent="#1f9d6b", sel="#d2e4ff", border="#d4d4dd", link="#1a66cc"),
-    "Midnight":      dict(bg="#0d1017", surface="#151a24", text="#dbe2ee", muted="#7a8498",
-                          accent="#6ea8fe", sel="#213a5c", border="#283040", link="#8fb8ff"),
-    "Dusk":          dict(bg="#272230", surface="#322a3b", text="#ece6ef", muted="#a596aa",
-                          accent="#e2a862", sel="#463a52", border="#463c52", link="#e2a862"),
-    "Solar":         dict(bg="#002b36", surface="#073642", text="#eee8d5", muted="#93a1a1",
-                          accent="#2aa198", sel="#0a4a56", border="#0f4b58", link="#268bd2"),
-    "High Contrast": dict(bg="#000000", surface="#0b0b0b", text="#ffffff", muted="#c8c8c8",
-                          accent="#ffd400", sel="#004a99", border="#555555", link="#66ccff"),
-}
-DEFAULT_THEME = "TernOO Dark"
-COLOR_KEYS = [("Background", "bg"), ("Panels", "surface"), ("Text", "text"),
-              ("Accent", "accent"), ("Links", "link")]
-
-
-def theme_colors():
-    """Active palette: the chosen preset, with any per-element custom overrides on top."""
-    s = load_settings()
-    c = dict(THEMES.get(s.get("theme_name", DEFAULT_THEME), THEMES[DEFAULT_THEME]))
-    c.update(s.get("theme_custom", {}) or {})
-    return c
-
-
-def build_qss(c):
-    """A full flat/modern stylesheet from the active palette, with a subtle accent hover."""
-    return ("QWidget{background:%(bg)s;color:%(text)s;}"
-            "QListWidget,QTextEdit,QLineEdit,QComboBox,QTableWidget,QTreeWidget"
-            "{background:%(surface)s;border:1px solid %(border)s;border-radius:4px;}"
-            "QListWidget::item:selected,QTableWidget::item:selected,QTreeWidget::item:selected"
-            "{background:%(sel)s;color:%(text)s;}"
-            "QHeaderView::section{background:%(bg)s;color:%(muted)s;border:none;"
-            "border-bottom:1px solid %(border)s;padding:4px;}"
-            "QPushButton{background:%(sel)s;border:1px solid %(accent)s;border-radius:5px;padding:4px 12px;}"
-            "QPushButton:hover{background:%(accent)s;color:%(bg)s;}"
-            "QPushButton:pressed{background:%(border)s;}"
-            "QMenuBar{background:%(bg)s;} QMenu{background:%(surface)s;border:1px solid %(border)s;}"
-            "QMenu::item:selected,QMenuBar::item:selected{background:%(sel)s;}"
-            "QScrollBar:vertical{background:%(bg)s;width:11px;margin:0;}"
-            "QScrollBar::handle:vertical{background:%(border)s;border-radius:5px;min-height:24px;}"
-            "QScrollBar::add-line,QScrollBar::sub-line{height:0;}" % c)
-
-
-def apply_theme(app):
-    app.setStyleSheet(build_qss(theme_colors()))
+# ── Appearance (g91): THEMES/theme_colors/build_qss/apply_theme now live in
+# tools/ternoo_theme.py (captain's order 2 of 4, 05/12) — imported at the top of this
+# file. Tmail's existing theme_name/theme_custom (in mail-settings.json) were carried
+# over to the shared store once, by hand, before this migration landed, so the
+# captain's already-live choice (Paper (Light), with his custom colours) didn't
+# silently revert to the old dark default.
 
 
 HERMETIC_KEY = os.environ.get("TERNOO_KEY", os.path.expanduser("~/.config/ternoo/keys/seat.key"))

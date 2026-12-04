@@ -5,12 +5,16 @@ Edit the word value or click a primary; the 24-trit strip, the primary selection
 and the decode panel all stay in sync. Word = 2 trit PRIMARY · 4 trit QUALIFIER ·
 18 trit PAYLOAD.
 """
+import os
 import sys
 from PySide6.QtWidgets import (QApplication, QWidget, QVBoxLayout, QHBoxLayout, QGridLayout,
                                QLabel, QLineEdit, QPushButton, QRadioButton, QButtonGroup,
                                QFrame, QTextEdit, QGroupBox)
 from PySide6.QtGui import QFont
 from PySide6.QtCore import Qt
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools"))
+from ternoo_theme import apply_theme                       # shared across every GrOOM/FlowCode app
 
 PRIMS = [  # (glyphs, (T23,T22), name, blurb)
     ("−−", (-1, -1), "EXEC", "Executable / control flow."),
@@ -161,16 +165,9 @@ class WordExplorer(QWidget):
             % (name, g, GLY[pair[0]], GLY[pair[1]], blurb, qual, payload, val))
 
 
-DARK = ("QWidget{background:#1a1f2b;color:#e6e6ec;}"
-        "QLineEdit,QTextEdit{background:#15151f;border:1px solid #3a3a52;}"
-        "QGroupBox{border:1px solid #3a3a52;margin-top:8px;padding-top:6px;}"
-        "QGroupBox::title{color:#9696a5;subcontrol-origin:margin;left:8px;}"
-        "QPushButton{background:#2e466e;border:1px solid #5a82be;border-radius:4px;padding:3px 10px;}")
-
-
 def main():
     app = QApplication(sys.argv)
-    app.setStyleSheet(DARK)
+    apply_theme(app)                                       # shared with Tmail/TernDO/GrOOM Browser (g163)
     w = WordExplorer()
     w.show()
     sys.exit(app.exec())

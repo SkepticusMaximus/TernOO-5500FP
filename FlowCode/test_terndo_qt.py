@@ -34,7 +34,7 @@ def chk(n, c, extra=""):
     global ok; ok = ok and bool(c); print(f"{'PASS' if c else 'FAIL'}  {n}  {extra}")
 
 app = M.QApplication([])
-app.setStyleSheet(M.DARK)
+M.apply_theme(app)
 st = M.Store()
 n0 = len(st.db["items"])
 chk("loaded live-copy data", n0 >= 1, f"{n0} records")
