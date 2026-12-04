@@ -5,6 +5,7 @@ Edit the word value or click a primary; the 24-trit strip, the primary selection
 and the decode panel all stay in sync. Word = 2 trit PRIMARY · 4 trit QUALIFIER ·
 18 trit PAYLOAD.
 """
+import importlib.util
 import os
 import sys
 from PySide6.QtWidgets import (QApplication, QWidget, QVBoxLayout, QHBoxLayout, QGridLayout,
@@ -13,8 +14,19 @@ from PySide6.QtWidgets import (QApplication, QWidget, QVBoxLayout, QHBoxLayout, 
 from PySide6.QtGui import QFont
 from PySide6.QtCore import Qt
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tools"))
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(REPO, "tools"))
 from ternoo_theme import apply_theme                       # shared across every GrOOM/FlowCode app
+
+# Shared word arithmetic (captain's order 3 of 4, 05/12) — v03 is the canonical
+# engine (widget_lib.py and groom.py both already point at it). v03's to_trits()/
+# from_trits() are LSB-first; this module's own to_trits()/from_trits() have always
+# been MSB-first (every caller below depends on that ordering, reading T23 first),
+# so the adapter just reverses the list rather than changing what callers see.
+_v03_spec = importlib.util.spec_from_file_location(
+    "ternoo_v03", os.path.join(REPO, "5500fp", "5500fp_ternoo_v03.py"))
+_v03 = importlib.util.module_from_spec(_v03_spec)
+_v03_spec.loader.exec_module(_v03)
 
 PRIMS = [  # (glyphs, (T23,T22), name, blurb)
     ("−−", (-1, -1), "EXEC", "Executable / control flow."),
@@ -35,22 +47,11 @@ SAMPLE = -31381059609
 
 
 def to_trits(n, w=24):
-    ts = [0] * w
-    for i in range(w):
-        r = n % 3
-        n //= 3
-        if r == 2:
-            r = -1
-            n += 1
-        ts[i] = r
-    return ts[::-1]
+    return _v03.to_trits(n, w)[::-1]
 
 
 def from_trits(ts):
-    n = 0
-    for t in ts:
-        n = n * 3 + t
-    return n
+    return _v03.from_trits(ts[::-1])
 
 
 class WordExplorer(QWidget):

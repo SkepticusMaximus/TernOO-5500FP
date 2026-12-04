@@ -16,6 +16,8 @@ The word layer is pure Python (no Qt). Only `dissect()` touches a live widget's
 metaObject — and that can run off-screen. This is the first real turn of the mill:
 reference object model -> words -> (later) TernUI.
 """
+import importlib.util as _ilu
+import os as _os
 
 # ── the 9 primaries (T23,T22) ─────────────────────────────────────────────────
 PRIMARY = {"EXEC": (-1, -1), "MAP": (-1, 0), "DATA": (-1, 1),
@@ -31,26 +33,29 @@ ROLE_INV = {v: k for k, v in ROLE.items()}
 GLY = {-1: "−", 0: "0", 1: "+"}
 
 
-# ── balanced-ternary word pack/unpack (24 trits = 2 + 4 + 18) ─────────────────
+# ── balanced-ternary arithmetic: one shared engine (captain's order 3 of 4, 05/12) ──
+# Balanced-ternary conversion was copied in six places (5500fp_emulator.py,
+# 5500fp_ternoo_v02.py, 5500fp_ternoo_v03.py, wordexplorer_qt.py,
+# widgetkit-bakeoff/ternword.py, and this file). v03 is the canonical engine —
+# widget_lib.py already imports it — so this module now does too. v03's own
+# to_trits()/from_trits() are LSB-first; GrOOM's public int_to_bt()/bt_to_int() have
+# always been MSB-first (every caller here and in groom_browser.py depends on that
+# ordering), so the adapter reverses the list rather than changing what callers see.
+_v03_path = _os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))),
+                          "5500fp", "5500fp_ternoo_v03.py")
+_v03_spec = _ilu.spec_from_file_location("ternoo_v03", _v03_path)
+_v03 = _ilu.module_from_spec(_v03_spec)
+_v03_spec.loader.exec_module(_v03)
+
+
 def int_to_bt(n, width):
     """int -> `width` balanced trits, MSB first."""
-    ts = [0] * width
-    for i in range(width):
-        r = n % 3
-        n //= 3
-        if r == 2:
-            r = -1
-            n += 1
-        ts[i] = r
-    return ts[::-1]
+    return _v03.to_trits(n, width)[::-1]
 
 
 def bt_to_int(trits):
     """balanced trits (MSB first) -> int."""
-    n = 0
-    for t in trits:
-        n = n * 3 + t
-    return n
+    return _v03.from_trits(trits[::-1])
 
 
 def pack(primary, role, payload):
