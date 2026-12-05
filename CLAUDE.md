@@ -139,6 +139,7 @@ When a dispatch references a spec, read it first.
 - Don't reverse a correct earlier decision because of an emotional appeal or pressure. If something was rejected for a real reason, the reason still holds.
 - Don't use the host filesystem for TernOO-internal storage when there's a native path. We're weaning off the host FS deliberately, with gratitude for its hospitality.
 - Don't leave completed work uncommitted waiting for explicit commit instructions. Commit is the default.
+- Never run a command that prints a secret: tokens, passwords, private keys or keyring entries. That includes `git credential fill`, `secret-tool lookup`, `cat ~/.git-credentials`, `env`/`printenv` without a filter, and printing remote URLs that may embed a token. To diagnose credentials, check only whether one exists or works (`git push --dry-run`, `git ls-remote`), never its value. Anything printed lands in the session transcript (05/12 lesson: a GitHub token was echoed while diagnosing a stuck push and had to be rotated).
 
 ## What's always welcome
 
