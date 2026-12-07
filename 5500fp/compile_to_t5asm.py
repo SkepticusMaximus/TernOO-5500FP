@@ -1824,6 +1824,21 @@ def _has_flow_families(stream) -> bool:
     return any(s.get('kind') in _FLOW_NEW_KINDS for s in meta.values())
 
 
+def _has_unsupported_loop_kind(stream) -> str:
+    """Name of the first flow_loop kind this compiler can't emit natively,
+    or '' if every loop in the design is one it handles. foreach silently
+    fell into the while-loop branch (treating the list source as a boolean
+    condition) before this check existed — wrong output, not a crash, so
+    this must be caught here rather than left to miscompile."""
+    meta = getattr(stream, '_flow_meta', None) or {}
+    for s in meta.values():
+        if s.get('kind') == 'flow_loop':
+            kind = str(_fprop(s, 'kind', 'while'))
+            if kind not in ('for', 'do', 'while'):
+                return kind
+    return ''
+
+
 def _flow_collect_refs(node, out):
     """Bare-name refs in a sheet_formula AST (cells excluded by caller)."""
     if not isinstance(node, tuple):
@@ -1848,6 +1863,7 @@ class _FlowEmit:
         self.cells = getattr(stream, '_cell_meta', None) or {}
         self.vars = {}                   # name -> data label
         self.cell_slots = {}             # (r,c) -> (label, value)
+        self.guard_slots = {}            # loop sid -> data label (iteration count)
         self.lines = []
         self.skipped = []                # (label, why)
         self.n_expr = 0
@@ -1937,6 +1953,29 @@ class _FlowEmit:
 
     def L(self, sid):
         return f'fsym_{sid}'
+
+    def _guard_slot(self, sid):
+        if sid not in self.guard_slots:
+            self.guard_slots[sid] = f'fguard_{sid}'
+        return self.guard_slots[sid]
+
+    def _emit_guard_incr(self, sid, guard, top_label, bail_label):
+        """Mirrors the walker's DEFAULT_GUARD trip: count iterations, bail
+        the moment count >= guard rather than spin the core forever. A
+        compiled loop with no equivalent of this can hang the WASM core
+        (and the browser tab running it) on a condition that never
+        resolves false — not hypothetical, hit exactly this hanging a tab
+        with a hand-written test program (06-12-2026)."""
+        slot = self._guard_slot(sid)
+        return [
+            f'    LI   R23, {slot}',
+            f'    LDW  R24, R23, 0',
+            f'    ADDI R24, R24, 1',
+            f'    STW  R24, R23, 0   ; iteration guard (limit {guard})',
+            f'    LI   R25, {guard}',
+            f'    BGE  R24, R25, {bail_label}   ; guard tripped -> bail',
+            f'    JMP  {top_label}',
+        ]
 
     # ── emission ────────────────────────────────────────────────────────
     def emit_from(self, sid, within=None):
@@ -2045,6 +2084,7 @@ class _FlowEmit:
     def _emit_loop(self, sid, s):
         kind = str(_fprop(s, 'kind', 'while'))
         base = _fxc._BASE_REG
+        guard = int(_fprop(s, 'iteration_guard', 10000) or 10000)
         entry, members = self._pocket(s)
         exit_minus = self._door(sid, '-')
         exit_zero = self._door(sid, '0')
@@ -2090,7 +2130,9 @@ class _FlowEmit:
                 f'    LDW  R22, R20, 0',
                 f'    ADD  R22, R22, R{base}',
                 f'    STW  R22, R20, 0   ; {var} += step',
-                f'    JMP  {top}',
+            ]
+            self.lines += self._emit_guard_incr(sid, guard, top, bail_lbl)
+            self.lines += [
                 f'floopend_{sid}:',
                 f'    JMP  {end_lbl}',
             ]
@@ -2106,9 +2148,13 @@ class _FlowEmit:
                 return None
             self.lines += code
             self.lines += [
-                f'    BGTZ R{base}, {top}        ; cond > 0 → again',
+                f'    BGTZ R{base}, floopguard_{sid}  ; cond > 0 → maybe again',
                 f'    BEQZ R{base}, floopbail_{sid}  ; cond = 0 → bail',
                 f'    JMP  floopend_{sid}',
+                f'floopguard_{sid}:',
+            ]
+            self.lines += self._emit_guard_incr(sid, guard, top, bail_lbl)
+            self.lines += [
                 f'floopbail_{sid}:',
                 f'    JMP  {bail_lbl}',
                 f'floopend_{sid}:',
@@ -2128,8 +2174,8 @@ class _FlowEmit:
             ]
             if entry is not None:
                 self.emit_from(entry, within=members)
+            self.lines += self._emit_guard_incr(sid, guard, top, bail_lbl)
             self.lines += [
-                f'    JMP  {top}',
                 f'floopbail_{sid}:',
                 f'    JMP  {bail_lbl}',
                 f'floopend_{sid}:',
@@ -2190,6 +2236,9 @@ class _FlowEmit:
             lbl, val = self.cell_slots[rc]
             data += [f'{lbl}:',
                      f'    .word {val:<6}  ; cell {rc}']
+        for sid in sorted(self.guard_slots):
+            data += [f'{self.guard_slots[sid]}:',
+                     f'    .word 0              ; loop {sid} iteration guard']
         return '\n'.join(head + self.lines + tail + data) + '\n'
 
 
@@ -2238,6 +2287,12 @@ def _compile_flow_program(stream: 'WordStream', source_path: str) -> str:
     if _fxc is None or _sheetf is None:
         raise CompileError('flow-family codegen needs formula_t5asm + '
                            'sheet_formula')
+    bad_kind = _has_unsupported_loop_kind(stream)
+    if bad_kind:
+        raise CompileError(
+            f"loop kind '{bad_kind}' is not compiled natively yet "
+            "(only for/do/while) — this design needs flowcode_walker, "
+            "not silent miscompilation")
     return _FlowEmit(stream).compile(source_path)
 
 
