@@ -21,6 +21,13 @@ const WASI_FILETYPE_CHARACTER_DEVICE = 2;
 function makeWasiImports(memoryRef) {
   // memoryRef is a {mem} box filled in AFTER instantiate(), since the import
   // object has to exist before the module (and its exported memory) does.
+  // stdout/stderr are ALSO accumulated here (not just console.log'd) --
+  // SYS_PRINT_CHAR/INT/NL (cpu.c) go straight to putchar/printf, which hits
+  // fd_write under WASI, and that's the ONLY way a compiled FlowCode
+  // program's variable trailer (compile_to_t5asm's "print every var at
+  // HALT" block) becomes readable from JS. See TernooCore.readOutput().
+  memoryRef.stdout = "";
+  memoryRef.stderr = "";
   function view() { return new DataView(memoryRef.mem.buffer); }
   function bytes() { return new Uint8Array(memoryRef.mem.buffer); }
 
@@ -37,7 +44,10 @@ function makeWasiImports(memoryRef) {
         if (bufLen > 0) text += dec.decode(bytes().subarray(bufPtr, bufPtr + bufLen));
         total += bufLen;
       }
-      if (text) (fd === 2 ? console.error : console.log)(text);
+      if (text) {
+        if (fd === 2) { memoryRef.stderr += text; console.error(text); }
+        else { memoryRef.stdout += text; console.log(text); }
+      }
       dv.setUint32(nwrittenPtr, total, true);
       return WASI_ERRNO_SUCCESS;
     },
@@ -65,29 +75,42 @@ function makeWasiImports(memoryRef) {
 }
 
 class TernooCore {
-  constructor(instance) {
+  constructor(instance, memoryRef) {
     this._x = instance.exports;
     this.memory = this._x.memory;
+    this._memRef = memoryRef;
   }
 
   static async load(wasmPath) {
     const memoryRef = {};
-    const resp = typeof fetch === "function" ? await fetch(wasmPath) : null;
-    const bytes = resp
-      ? await resp.arrayBuffer()
-      : require("fs").readFileSync(wasmPath); // node fallback, no fetch() there
+    // Modern node has its OWN global fetch() now, but it can't resolve a
+    // bare relative path like a browser's fetch(same-origin url) can -- so
+    // the real fork is "are we in node" (has a real filesystem, no DOM),
+    // not "does fetch exist" (true in both now).
+    const isNode = typeof process !== "undefined" && !!process.versions && !!process.versions.node;
+    const bytes = isNode
+      ? require("fs").readFileSync(wasmPath)
+      : await (await fetch(wasmPath)).arrayBuffer();
     const { instance } = await WebAssembly.instantiate(bytes, {
       wasi_snapshot_preview1: makeWasiImports(memoryRef),
     });
     memoryRef.mem = instance.exports.memory;
     if (instance.exports._initialize) instance.exports._initialize();
-    const core = new TernooCore(instance);
+    const core = new TernooCore(instance, memoryRef);
     core.init();
     return core;
   }
 
   init() { this._x.ternoo_init(); }
   reset() { this._x.ternoo_reset(); }
+
+  /** Everything the program printed via SYS_PRINT_CHAR/INT/NL since the
+   * last clearOutput() -- this is how a compiled FlowCode design's
+   * variable trailer (compile_to_t5asm's "print every var at HALT" block)
+   * becomes readable, matching flowcode_walker's text-line output shape. */
+  readOutput() { return this._memRef.stdout; }
+  readErrors() { return this._memRef.stderr; }
+  clearOutput() { this._memRef.stdout = ""; this._memRef.stderr = ""; }
 
   /** Load a program: words is an array/BigInt64Array of 24-trit words
    * (as signed integers), startAddr defaults to 0. Returns true on success. */
