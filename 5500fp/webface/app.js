@@ -610,6 +610,36 @@ function watchRefresh() {
   $("watchbody").textContent = Object.entries(WATCHVALS)
     .map(([k, v]) => `${k} = ${JSON.stringify(v)}`).join("\n");
 }
+// g176-next-rung (CF5's spec, 08-12-2026): try the 5500FP core client-side
+// first, fall back to flowcode_walker's server round-trip. One WASM
+// instance per tab, lazily loaded -- ternoo_reset() before every run rather
+// than re-instantiating (g176's own guidance).
+let _CORE = null;
+async function _getCore() {
+  if (!_CORE) _CORE = await TernooCore.load("/ternoo.wasm");
+  return _CORE;
+}
+
+async function _runOnCore(design) {
+  // Compiling is translation, not execution (server-side, Python) --
+  // assembling and running the result is entirely client-side (g176).
+  const comp = await api("/api/compile", {design});
+  if (!comp.source) return null;      // needs the walker (foreach, etc.)
+  const core = await _getCore();
+  core.reset();
+  core.clearOutput();
+  const words = core.assemble(comp.source);
+  if (!words || !words.length) return null;
+  core.loadProgram(words);
+  core.run();
+  return {
+    lines: core.readOutput().split("\n").filter(Boolean),
+    steps: Number(core.cycles()),
+    events: [],   // compile_to_t5asm doesn't emit cell/widget writes yet
+                  // (coverage-mapped gap, honestly skipped, not silent)
+  };
+}
+
 async function runFlow() {
   if (!FLOW || !FLOW.syms.size) {
     toast("nothing on the canvas to run"); return; }
@@ -626,8 +656,22 @@ async function runFlow() {
       addVarRow(addr, v);
     }
   }
-  const rep = await api("/api/run",
-                        {design: liveDesignDoc(), variables: vars});
+  const design = liveDesignDoc();
+  let rep = null;
+  let engine = "flowcode_walker";
+  // The compiler has no way to consume a seeded input variable yet (only
+  // flow_io in·cell is wired, not in·variable) -- if the user was prompted
+  // for one, this design needs the walker regardless of whether /api/compile
+  // technically succeeds, or the seed would be silently ignored.
+  if (Object.keys(vars).length === 0) {
+    try {
+      rep = await _runOnCore(design);
+      if (rep) engine = "5500FP core (client-side)";
+    } catch (e) {
+      rep = null;   // fall back quietly, same as a CompileError would
+    }
+  }
+  if (!rep) rep = await api("/api/run", {design, variables: vars});
   if (rep.error || !rep.lines) {
     $("runlines").textContent = "✗ run failed: " +
       (rep.error || "no report from the engine");
@@ -647,7 +691,8 @@ async function runFlow() {
   $("runlines").textContent = rep.lines.join("\n") +
     `\n■ RUN complete — ${rep.steps} step(s) · ${painted} ` +
     "GUI widget(s) painted" +
-    (painted ? " — the GUI tab wears the result" : "");
+    (painted ? " — the GUI tab wears the result" : "") +
+    `\n  ran on: ${engine}`;
 }
 async function saveFlow() {
   if (!FLOW) return;

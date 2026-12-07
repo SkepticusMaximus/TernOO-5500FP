@@ -58,6 +58,14 @@ _sfspec = _ilu.spec_from_file_location(
     "sheet_formula", os.path.join(_HERE, "sheet_formula.py"))
 SHEETF = _ilu.module_from_spec(_sfspec)
 _sfspec.loader.exec_module(SHEETF)
+_c2aspec = _ilu.spec_from_file_location(
+    "compile_to_t5asm", os.path.join(_HERE, "compile_to_t5asm.py"))
+COMPILER = _ilu.module_from_spec(_c2aspec)
+_c2aspec.loader.exec_module(COMPILER)
+_wsspec = _ilu.spec_from_file_location(
+    "word_stream", os.path.join(_HERE, "word_stream.py"))
+WORDSTREAM = _ilu.module_from_spec(_wsspec)
+_wsspec.loader.exec_module(WORDSTREAM)
 _FCDIR = FLOWDIR if 'FLOWDIR' in dir() else None
 try:
     _fcspec = _ilu.spec_from_file_location(
@@ -81,6 +89,11 @@ except Exception:                               # noqa: BLE001
 
 HOST, PORT = "127.0.0.1", 8610
 APP_PATH = os.path.join(_HERE, "webface", "app.html")
+# g176's WASM core + its loader live under the emulator repo, not webface/ --
+# served from their canonical location rather than duplicated, so there's
+# one copy, not two that can drift.
+_WASMDIR = os.path.join(_HERE, "..", "NASM-TernOO-5500FP-Emulator",
+                        "c_emulator", "wasm")
 FLOWDIR = os.path.join(os.path.dirname(_HERE), "FlowCode")
 ATTACHDIR = os.path.join(TM.POBOX, "attachments")   # mail attachments sidecar
 
@@ -270,6 +283,23 @@ class Handler(BaseHTTPRequestHandler):
                     self._send(200, f.read(), "text/javascript")
             except FileNotFoundError:
                 self._send(404, {"error": "app.js missing"})
+        elif self.path == "/ternoo-loader.js":
+            try:
+                with open(os.path.join(_WASMDIR, "ternoo-loader.js"), "rb") as f:
+                    self._send(200, f.read(), "text/javascript")
+            except FileNotFoundError:
+                self._send(404, {"error": "ternoo-loader.js missing -- "
+                                 "build it per NASM-TernOO-5500FP-Emulator/"
+                                 "c_emulator/wasm/build_wasm.sh"})
+        elif self.path == "/ternoo.wasm":
+            try:
+                with open(os.path.join(_WASMDIR, "ternoo.wasm"), "rb") as f:
+                    self._send(200, f.read(), "application/wasm")
+            except FileNotFoundError:
+                self._send(404, {"error": "ternoo.wasm missing -- build it: "
+                                 "NASM-TernOO-5500FP-Emulator/c_emulator/"
+                                 "wasm/build_wasm.sh (not committed, g176's "
+                                 "own build-output convention)"})
         elif self.path.startswith("/pobox/attachments/"):
             from urllib.parse import unquote
             name = os.path.basename(
@@ -479,6 +509,27 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as e:              # noqa: BLE001
                 self._send(200, {"steps": 0, "vars": {}, "events": [],
                                  "lines": [f"run failed: {e}"]})
+            return
+        if self.path == "/api/compile":
+            # Translation, not execution (same category as the file-read
+            # endpoints) -- design graph -> t5asm TEXT. Assembling that text
+            # to words and RUNNING it both happen entirely client-side via
+            # ternoo-loader.js (g176); this endpoint never touches the
+            # 5500FP core. A CompileError here means "this design needs
+            # flowcode_walker", not a server fault -- 200, not 500, with
+            # {error} so app.js can fall back cleanly and say which engine
+            # ran, per CF5's spec.
+            d = req.get("design") or {}
+            stream = WORDSTREAM.WordStream()
+            stream._flow_meta = {s["id"]: s for s in d.get("flow_symbols", [])}
+            stream._flow_edges = d.get("flow_edges", d.get("edges", []))
+            try:
+                source = COMPILER.compile_wordstream_to_t5asm(stream)
+                self._send(200, {"source": source})
+            except COMPILER.CompileError as e:
+                self._send(200, {"error": str(e)})
+            except Exception as e:              # noqa: BLE001
+                self._send(200, {"error": f"compile failed: {e}"})
             return
         if self.path == "/api/pipeline/run":
             self._send(200, _run_pipeline(

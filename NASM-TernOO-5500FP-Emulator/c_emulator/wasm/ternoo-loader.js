@@ -145,3 +145,8 @@ class TernooCore {
 }
 
 if (typeof module !== "undefined") module.exports = { TernooCore };
+// A classic <script src> top-level `class` is visible to later same-page
+// scripts as a bare identifier, but NOT to devtools/CDP console evaluation
+// (a separate pseudo-global realm that only sees window.* properties) --
+// explicit window export is the standard, unambiguous way to expose it.
+if (typeof window !== "undefined") window.TernooCore = TernooCore;
