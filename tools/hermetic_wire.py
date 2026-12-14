@@ -35,7 +35,10 @@ class Wire:
 
     def sync(self, push=True):
         """Pull others' cards + envelopes, push our own. The daemon calls this on a timer."""
-        self._git("add", "-A", "pool", "directory")
+        add_paths = ["pool", "directory"]
+        if os.path.isdir(os.path.join(self.path, "terndo")):   # TernDO mirror, if exported
+            add_paths.append("terndo")
+        self._git("add", "-A", *add_paths)
         if self._git("diff", "--cached", "--quiet").returncode != 0:
             self._git("commit", "-q", "-m", "wire: sealed envelopes + cards")
         self._git("pull", "--quiet", "--no-edit", "--no-rebase")

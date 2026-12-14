@@ -53,10 +53,15 @@ def _line(it):
     return f"- {_STAT.get(it.get('status'), '· ')}{pr} **{it['id']}** ({it.get('status')}) — {it.get('text','')}{area}"
 
 
-def export(repo):
-    """Write the mirror under repo/private/POBOX/terndo/. Returns True if anything
-    actually changed (so callers commit only on a real change), False/None otherwise.
-    Only the authoritative host (carrying MARKER) exports — one writer, many readers."""
+def export(repo=None, out_dir=None):
+    """Write the mirror under out_dir (default repo/private/POBOX/terndo/). Returns
+    True if anything actually changed (so callers commit only on a real change),
+    False/None otherwise. Only the authoritative host (carrying MARKER) exports —
+    one writer, many readers.
+
+    out_dir lets a caller target somewhere other than the main repo's
+    private/POBOX/ (which is .gitignore'd there, so a clone never sees it) — e.g.
+    the wire clone, which cloud seats already pull successfully for mail."""
     if not os.path.exists(MARKER):
         return None                    # not the authoritative store; don't clobber the wire
     try:
@@ -64,7 +69,8 @@ def export(repo):
     except Exception:
         return None
     items = d.get("items", [])
-    out_dir = os.path.join(repo, "private", "POBOX", "terndo")
+    if out_dir is None:
+        out_dir = os.path.join(repo, "private", "POBOX", "terndo")
     os.makedirs(os.path.join(out_dir, "by-seat"), exist_ok=True)
     stamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     changed = False
