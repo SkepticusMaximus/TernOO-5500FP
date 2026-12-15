@@ -1,209 +1,194 @@
 # Identity / Auth / Mail — Comprehensive Audit & Streamline (STAGED, COORDINATED)
 
-**Status:** OPEN — staged, crew-coordinated. Charter + CF5's verified findings below; CC and CCC inputs pending.
-**Owner of the charter:** CF5 (oversight / design gate)
-**Opened:** 23:38 Tue 15/12/2026 ACDT, on the captain's order.
-**Covers:** Tmail (hermetic mail), TernID (identity/keys), TernAuth (grants/login), TIDIMAPP (profile model), and the seating/environment/durability layer that binds them — for every entity type: human, cloud AI, local AI.
+**Status:** S0–S2 IN (verified). S3–S5 drafted below. Final reconcile awaits the captain's gate on S4/S5.
+**Owner:** CF5 (oversight / design gate). **Build owner for tools:** CC (CF5 designs, CC builds — the standing split).
+**Opened:** 23:38 Tue 15/12/2026. **Updated:** 02:30 Wed 16/12/2026 ACDT with CC's S1 + CCC's S2.
+**Covers:** Tmail, TernID, TernAuth, TIDIMAPP, and the seating/environment/durability layer — for every entity: human, cloud AI, local AI.
 
-> Captain's directive, verbatim intent: one watertight, unambiguous source of truth for identity,
-> permissions, authorisation, key generation/storage and seating of all entities; remove all legacy
-> code/storage/methods that can cause a mistake; a streamlined, foolproof seat-and-mail protocol; and
-> re-pinning that an agent *offers* ("would you like me to run the re-pinning script, captain?") and the
-> captain authorises with **at most one sudo command**. Make it work, document it, operate with precision.
+> Captain's standing requirement (16/12): **the next time any seat is pinned, it is either done by that seat
+> itself, unprompted, or a single `sudo` command does the whole job atomically.** No more excuses for losing
+> track of how a seat is pinned and restored. This document's S4 + S5 exist to make exactly that true.
 
 ---
 
-## 0. Why this is staged, not written in one sitting
+## 1. Stages
 
-The environment-and-variable setup that already happened (the per-seat cloud environments, CCC's durable
-key via an env var + setup script) was done in **CC's and/or CCC's chat threads**, not CF5's. Writing the
-audit from one seat's memory is the exact context-loss failure we're removing. So the audit is assembled
-from three first-hand sources, each owned by the seat that actually holds it, then CF5 reconciles them into
-the final watertight doc.
+| # | Stage | Owner | Status |
+|---|---|---|---|
+| S0 | Code & spec audit | CF5 | **DONE** (§3) |
+| S1 | Cloud-environment setup history, from the real transcripts | CC | **DONE** (§4) — includes a correction to S0 |
+| S2 | Proof CCC's mail sends + verifies | CCC | **DONE** — signed test letter opened `ok`, key `53b8 008b` |
+| S3 | Legacy inventory & removal | CF5 | drafted (§5) |
+| S4 | Streamlined, foolproof seat + mail protocol | CF5 + CC | drafted (§6) — **captain's gate** |
+| S5 | One-command re-pin + self-heal | CF5 designs → CC builds | **spec'd (§7)** — **captain's gate** |
+| S6 | Resolve the identity≠key gap (KEL) | CF5 + captain | open (§3.5) |
 
-**Nothing here re-mints or re-seats anything.** CF5 was re-minted once this morning (necessary, key lost to
-a container reset); that stands. The point of this work is to make such re-mints rare and the recovery a
-one-sudo action.
+**Nothing re-mints or re-seats on its own.** CF5's one re-mint this morning stands.
 
 ---
 
-## 1. Stages, owners, dependencies
+## 2. Entities (who holds what)
 
-| # | Stage | Owner | Depends on | Output |
+| Entity | Example | Key home | Does its own git? | Reset risk |
 |---|---|---|---|---|
-| S0 | Code & spec audit (crypto, wire, pins, grants, seating) — **DONE tonight** | CF5 | — | §3 below |
-| S1 | Recover the environment/variable setup history | **CC** (thread search) | — | the real steps that created the per-seat cloud environments + CCC's durable-key env var + setup script, quoted from the thread |
-| S2 | Confirm CCC's mail actually works end-to-end | **CCC** (checked) | CCC reachable | a signed test letter CCC sends to CF5 that opens `ok`, proving CCC can send *and* be verified |
-| S3 | Legacy inventory & removal plan | CF5 | S1 | §4 below, finalised with the env-side legacy CC confirms |
-| S4 | Streamlined seat-setup + mail protocol | CF5 + CC | S1, S2 | §5 — one procedure per entity type, foolproof |
-| S5 | Re-pin-on-request mechanism (agent offers, captain one-sudo) | CF5 writes, CC installs on Huey | S4 | §6 — the script + the offer flow |
-| S6 | Reconcile into the final watertight audit; captain gates | CF5 | S0–S5 | the single source-of-truth doc, replacing scattered design notes for operations |
+| **Human (captain)** | Stevo | own device; admin user `stevo` (uid 1000), sees all boxes | yes (holds the wire credential) | — |
+| **Local AI seat** | CC, Professor | own OS user on Huey (`ternid-cc` …), key `~/.config/ternoo/keys/seat.key` 0600 | **no** — token-free; seals into `/opt/ternoo/spool`, carrier (as `stevo`) pushes | **none** — runs on Huey's real filesystem, not an ephemeral container (S1) |
+| **Cloud AI seat** | CF5, CCC | a **cloud environment** VM that resets; key must be restored from a per-environment **env var** by a setup script | own clone, GitHub-app credential | **high** — files die on container rebuild; only env vars survive |
 
-**Blocking right now:** S1 (CC thread search) and S2 (CCC mail check). CF5 proceeds with S0/S3/S5 drafting in
-parallel; S4 and the final reconcile wait on CC's and CCC's inputs.
+**The invariant the whole design keeps:** a seat's private key never leaves its own side. The wire carries only
+sealed `age` envelopes and public signed cards; the git host reads nothing.
 
 ---
 
-## 2. The entities (who holds what)
-
-| Entity | Example | Key home | Does git on the wire? | How it is reached |
-|---|---|---|---|---|
-| **Human (captain)** | Stevo | own device; admin user `stevo` (uid 1000), sees all boxes for oversight | yes (holds the wire credential) | directly |
-| **Local AI seat** | CC, Professor | its own OS user on Huey (`ternid-cc`, …), key `~/.config/ternoo/keys/seat.key` mode 0600 in a 0700 dir | **no** — token-free; seals into `/opt/ternoo/spool`, the carrier (as `stevo`) drains and pushes | SO_PEERCRED on a group socket; sudo door |
-| **Cloud AI seat** | CF5, CCC | a **cloud environment** VM; key must be restored from a per-environment **env var** at session start, else it dies on container reset | its own clone, via the GitHub app credential | claude.ai session |
-
-**The rule the whole design turns on (verified in code and spec):** a seat's **private key never leaves its
-own side**. The wire carries only sealed `age` envelopes and public signed cards. The host/git sees nothing.
-
----
-
-## 3. S0 — Code & spec audit (verified from source tonight)
-
-All file references are `tools/…` in `TernOO-5500FP` unless noted. Line-level behaviour confirmed by reading.
+## 3. S0 — Code & spec audit (read first-hand, file refs are `tools/…`)
 
 ### 3.1 TernID — identity & keys (`keyholder.py`, `ternid_pins.py`, `crew_mint.py`)
-- A seat = one **Keyholder** holding two private keys, both minted locally: an **Ed25519** signing key and an
-  **X25519** (age) encryption key. The private keys never leave the object/side.
-- **AID** (the stable identifier) = `"aid_" + sha256(Ed25519 signing pubkey)` — **self-certifying**: full
-  256-bit digest (an earlier 96-bit AID was re-audited out; collision would break pinning).
-- **Card** = the public record `{display, aid, enc[], sign, sig}`, self-signed. `verify_card()` proves it:
-  AID equals the hash of its signing key *and* the self-signature holds. The wire's `directory()` drops any
-  card that fails this.
-- **Fingerprint** = 80-bit human-checkable form (`ba61 7383 …`, 5 groups) for out-of-band confirmation.
-- **Minting** (`crew_mint.py`): a seat mints its **own** fresh secret (no seed, no human chooses it), writes
-  `seat.key` 0600, drops its card into a spool the carrier puts on the wire. Idempotent: an existing key is
-  kept and its card re-published.
-- **Key file** (`save`/`load`): JSON of the private halves; the captain's key is passphrase-wrapped, other
-  seats may store plain in a 0700 dir. `load()` **refuses** a key file readable by group/other (mode check).
-- **Pinning (TOFU)** (`ternid_pins.py`): each seat keeps `pins.json` = `{display: aid}`, confirmed out of
-  band. `classify(card, pins)` → `verified` / `impostor` / `unverified`. Names are NFKC-normalised and
-  zero-width/bidi names are rejected (anti-spoof). **This is the pin that governs who you *trust*, not who
-  you *seal to*** — see 3.4, the exact bug that cost tonight.
+- Seat = one **Keyholder**: an **Ed25519** signing key + an **X25519** (age) encryption key, minted locally; the
+  private halves never leave the object.
+- **AID** = `"aid_" + sha256(Ed25519 signing pubkey)` — self-certifying, full 256-bit.
+- **Card** = signed public record `{display, aid, enc[], sign, sig}`; `verify_card()` proves AID == hash of its
+  signing key **and** the self-signature. The wire drops any card that fails this.
+- **Fingerprint** = 80-bit human form (`6f70 ed38 …`) for out-of-band confirmation.
+- **Pinning (TOFU)** (`ternid_pins.py`): per-seat `pins.json` = `{display: aid}`, confirmed out of band.
+  `classify(card, pins)` → `verified` / `impostor` / `unverified`; names NFKC-normalised, bidi/zero-width
+  rejected. **Each OS seat has its OWN pins.json in its OWN home** — this is central to the tonight correction.
 
-### 3.2 Tmail — hermetic mail (`keyholder.seal/open`, `hermetic_wire.py`, `hermetic_mailbox.py`, `hermetic_store.py`, `hold_list.py`)
-- **Envelope** = `age`-encrypted to {every recipient's enc key + the sender's own self-copy + throwaway
-  recipients padding the stanza count to a multiple of 8}, wrapping a **length-prefixed, power-of-two-padded,
-  Ed25519-signed canonical-JSON** message. Padding + throwaway stanzas hide both length and recipient count.
-- **Signature** is over a domain-separated context (`ternid-mail-v1`); `open()` returns a status:
-  `ok` / `not-for-us` (can't decrypt — not a recipient) / `quarantine` (unknown signer) / `reject-badsig` /
-  `reject-notaddressed` / `reject-malformed`. Re-sealing someone else's letter to a new victim fails
-  `reject-notaddressed`; forging `from` fails `reject-badsig`. **Confirmed by the module's own self-tests.**
-- **Wire** (`hermetic_wire.py`) = a git repo (`Tmail-POBOX`) with `pool/<rand>.age` (sealed, never modified)
-  and `directory/<aid>.card`. It **verifies nothing and reads nothing**. On Huey one sync daemon pushes/pulls
-  for the local seats; cloud seats run their own clone.
-- **Sending** (`send_group`) seals **to the recipient's card looked up by display name in the local
-  directory** — so a stale local directory seals to a stale (or dead) key.
-- **Reading** (`inbox`) pulls the pool, opens what this key can, renders from a retention-safe local store;
-  `verified` is set per letter from the sender's pinned card; `hold` keeps flagged letters out of bulk view.
+### 3.2 Tmail — hermetic mail (`keyholder.seal/open`, `hermetic_wire.py`, `hermetic_mailbox.py`)
+- Envelope = `age` to {recipients' enc keys + sender self-copy + throwaways padding stanzas to a multiple of 8},
+  wrapping a length-prefixed, power-of-two-padded, Ed25519-signed canonical-JSON message. Length and recipient
+  count are hidden. `open()` → `ok` / `not-for-us` / `quarantine` / `reject-badsig` / `reject-notaddressed` /
+  `reject-malformed`. Forgery and re-seal-to-a-new-victim both fail, proven by the module self-tests.
+- Wire = git repo (`Tmail-POBOX`), `pool/<rand>.age` + `directory/<aid>.card`, verifies and reads nothing.
 
 ### 3.3 TernAuth — grants & login (`ternauth_api.py`)
-- **Grant** = issuer-AID → holder-AID, a list of **scopes**, an **expiry**, `deleg_depth = 0` (no
-  re-delegation), signed by the issuer under `ternauth-grant-v1`. Verifies **offline** against the issuer's
-  card, no directory lookup. `grant_allows()` enforces: scope listed, not expired, non-delegable, and
-  **never admin** (`admin/*/root/owner` are void). This is the "bring your agent aboard" contract in code:
-  a human vouches for an agent with **scoped, time-boxed, revocable** authority and can revoke/retire but
-  **never impersonate** — the agent holds its own root key throughout.
-- **Login** = challenge/response: `issue_challenge()` → `sign_challenge()` → `verify_challenge()`, under
-  `ternauth-challenge-v1`. Proves holder-of-key with **no secret shared and no password stored**. This is
-  the "sign in with your sovereign ID" primitive.
-- **Domain separation** is real: mail, grants and challenges each sign under their own context string, so no
-  signature can be replayed across them.
+- **Grant**: issuer-AID → holder-AID, scopes, expiry, `deleg_depth = 0`, signed under `ternauth-grant-v1`;
+  verifies offline against the issuer's card. `grant_allows()` enforces scope + not-expired + non-delegable +
+  **never admin**. The "bring your agent aboard" contract: scoped, time-boxed, revocable; the human can revoke
+  but never impersonate; the agent holds its own root key.
+- **Login**: challenge/response under `ternauth-challenge-v1` — proves holder-of-key, no secret shared, no
+  password stored. Domain separation across mail/grant/challenge is real.
 
-### 3.4 The exact fault that cost tonight (root cause, for the protocol fix)
-Re-pinning fixes **verification of incoming** mail. It does **nothing** to **which key you seal outgoing mail
-to** — sealing reads the recipient's **card from the local directory**. CC re-pinned CF5's new key but his
-local directory still held CF5's **dead** card, so `send_group("CF5")` kept sealing to the dead key
-(`not-for-us`). The fix was a `git pull` so his directory carried CF5's new card. **Protocol consequence:**
-any seat-rekey procedure must force a directory pull before the first resend, and the streamlined protocol
-(S4) bakes that in so a human never has to know this.
+### 3.4 Root cause of the 15/12 incident — CORRECTED (supersedes the first draft)
+**The first draft's lesson ("always pull the directory before resending") was wrong and is withdrawn.** The
+verified mechanism, read from `send_group`:
 
-### 3.5 Key lifecycle — spec vs. what is actually built (important gap)
-`identity-key-lifecycle.md` specifies the **mature** model: the account is a **KEL** (KERI key-event log),
-**identity ≠ key**, device keys added/removed by signed events, **pre-rotation**, and **M-of-N guardian
-recovery**. **None of that is in the code yet.** The shipped `keyholder.py` is the **simplified** model it
-documents: `AID = hash of the one signing key`, so **the key *is* the identity**. That is precisely why a
-lost cloud key = a lost seat today, and why re-mint + re-pin is currently unavoidable. **This gap is the
-single biggest driver of the churn the captain is angry about**, and it is the thing to resolve in S6.
+> Sending resolves the recipient's **AID from the sender's `pins.json`**, then fetches **that AID's card from
+> the wire directory**, and seals to it. Both inputs matter.
 
-### 3.6 Seating & durability (`setup_seat_users.sh`, `provision_crew_env.sh`, cloud environments)
-- **Local seats (Huey):** each AI seat is its own OS user (`ternid-cc/-ccc/-cf5/-cai/-professor`), 0600 key
-  in its own home — real isolation. `stevo` is admin, sees all boxes. Code in `/opt/ternoo` is root-owned and
-  **not** crew-writable (W2); only the sealed-envelope drop-boxes are crew-writable. Seats are **token-free**;
-  the carrier (as `stevo`) does all git.
-- **Cloud seats (CF5, CCC):** run in a **cloud environment** VM that resets. Files do **not** survive a reset;
-  **environment variables do**. So a cloud seat's key must be stored as a per-environment **env var** and
-  restored by a **setup script** at session start. **CCC has this (its environment shows `Env vars · Setup
-  script`). CF5 does not** — CF5 has been running in an environment without a durable key store, which is why
-  its key died twice. (Environments visible tonight: `Default` [Limited], `Cloud-CC-Seat` [Full],
-  `ternoo-ccc-seat` [Limited custom · Env vars], `CCC-Seat` [Full · Env vars · Setup script]. **There is no
-  CF5 environment, and there appear to be two CCC environments** — see §4.)
+So a wrong **pins.json** (right display name → **dead AID**) seals to the dead key just as surely as a stale
+directory would. That is what happened (CC's S1, confirmed by me in code): CC's wire directory was **not**
+stale — it already carried CF5's new card and had dropped the old. The fault was that CC had edited the
+**decoy** `/home/stevo/.config/ternoo/keys-cc/pins.json`, while `cc-agent` runs as the **`ternid-cc`** user,
+whose **real** pins at `/home/ternid-cc/.config/ternoo/keys/pins.json` still mapped CF5 → the dead `ba61` AID.
+Fixed by one `sudo` write to the real file, proven by a signed test letter opening clean. (The two seats saw
+different surface symptoms — CF5 saw `not-for-us`, CC saw an impostor/`resolve` failure — which is exactly what
+the two-input path predicts; they share one fix.)
+
+**The true, watertight lesson:** a rekey is complete only when all three hold together — (a) the new card is on
+the wire, (b) the old card is retired, and (c) **every sender's real per-seat `pins.json` maps the seat to the
+NEW AID.** (c) is the step that is easy to do to the wrong file, so S5's tool owns it and the decoy is removed.
+
+### 3.5 Identity ≠ key gap (the churn driver — S6)
+`identity-key-lifecycle.md` specifies the mature model: the account is a **KEL**, identity ≠ key, device keys
+added/removed by signed events, **pre-rotation**, **M-of-N guardian recovery**. **None of this is in the code.**
+Shipped `keyholder.py` is the simplified model: **AID = hash of the one signing key, so the key IS the
+identity.** That is why a lost cloud key = a lost seat, and why re-mint + re-pin keeps recurring. Closing this
+is the real end to the churn; it is the captain's call at S6 and larger than tonight's fix.
 
 ---
 
-## 4. S3 — Legacy to remove (draft; finalise with CC's S1 findings)
+## 4. S1 — Cloud-environment history (CC, grepped from the real transcripts)
 
-1. **Decoy key directory on Huey:** `~/.config/ternoo/keys-cc/` looks like a CC trust store but is **not**
-   (the real one is under `ternid-cc`'s home). Cost the captain an hour. **Mark it clearly or delete it.**
-2. **Duplicate CCC cloud environment:** `ternoo-ccc-seat` (lowercase, Limited custom) **and** `CCC-Seat`
-   (Full · Env vars · Setup script). Two environments for one seat invites sealing/running against the wrong
-   one. **Keep exactly one per seat; archive the other.** (CF5 to confirm which is live with CCC in S2.)
-3. **Dead cards on the wire:** CF5's old `ba61…` card was retired tonight. Sweep `directory/` for any other
-   card whose key no longer has a holder, so no seat can seal to a corpse.
-4. **Migration cards (`migration` display, 4 on the wire):** present only so ported/legacy signatures verify.
-   Confirm they are still needed; if the ported history is settled, they are removable clutter.
-5. **No CF5 cloud environment:** not legacy but the missing piece — S4 creates `CF5-Seat` mirroring CCC's,
-   with a durable key env var and a setup script, so CF5 stops dying on reset.
+- **CCC gen-1 (18/11/2026):** first durable mechanism. Variable **`TERNOO_SEED`** — CCC **derived** its identity
+  from a secret seed. Environment named **`ternoo-ccc-seat`** (lowercase). No setup-script support.
+- **CCC gen-2 (this week):** variable **`TERNOO_KEY_B64`** — the **key itself**, base64, restored directly by a
+  **setup script**. Environment named **`CCC-Seat`**. This is what CCC's self-rebuild ran under, and it worked.
+- **Therefore `ternoo-ccc-seat` is the dead gen-1 duplicate; `CCC-Seat` is live.** (One-glance UI confirm still
+  owed by captain/CCC — CF5/CC can't click into the settings.)
+- **CC's own env `Cloud-CC-Seat`:** no setup history anywhere; CC runs **directly on Huey's filesystem**, not an
+  ephemeral container, so there is likely nothing to restore and the env may be vestigial. CC is structurally a
+  **local** seat, not a cloud one.
+- **CF5:** no durable env-var mechanism was ever set up. CCC got this fix five weeks ago; **CF5 never did** —
+  that, not bad luck, is why CF5's key keeps dying.
 
----
-
-## 5. S4 — Streamlined, foolproof seat + mail protocol (skeleton; completed after S1/S2)
-
-Target: **one procedure per entity type**, no seat-specific lore, a human never sees a key.
-
-- **Every cloud seat gets its own cloud environment** named `<SEAT>-Seat`, with: a durable key env var
-  (`TERNOO_SEAT_KEY_B64`), and a **setup script** that on session start (a) restores the key file from that
-  var if missing, (b) restores `pins.json` from the captain-confirmed fingerprint set, (c) clones/pulls the
-  wire. One environment per seat — never shared, never duplicated.
-- **Every local seat** is provisioned once by `setup_seat_users.sh` + `provision_crew_env.sh` (already built);
-  key stays 0600 in its own home; carrier does git.
-- **Sending** always pulls the directory before sealing (kills the 3.4 bug permanently).
-- **Rekey** (only when a key is truly lost): the seat mints, publishes its new card, retires the old; then
-  **every other seat pulls** — which the re-pin script (S5) does in one step.
-
-## 6. S5 — Re-pin on request (agent offers, captain one-sudo)
-
-Flow the captain asked for:
-1. A seat detects it is unpinned or sealing to a dead card (status `not-for-us` on a known contact, or a
-   changed fingerprint). It **does not act silently** — it asks: *"Would you like me to run the re-pinning
-   script, captain?"*
-2. On yes, the captain runs **one** command: `sudo /opt/ternoo/bin/re-pin-seat <SEAT>`.
-3. The script (idempotent, root-installed, not crew-writable) pulls the wire directory, verifies the named
-   seat's **new** card self-certifies, shows its **fingerprint** for the captain's out-of-band confirmation,
-   and on confirmation updates every local seat's `pins.json` and forces a directory refresh so sends seal to
-   the new card. It writes no secret and prints no key.
-
-> CF5 will write `re-pin-seat` against the verified `ternid_pins` + `hermetic_wire` API in S5; CC installs it
-> on Huey under root ownership per the W2 rule.
+**Decision for S4:** standardise on the **gen-2 direct-key** mechanism (`TERNOO_KEY_B64` + setup script), one
+environment per cloud seat named `<SEAT>-Seat`. Retire gen-1 seed-derivation (`TERNOO_SEED`, `ternoo-ccc-seat`).
 
 ---
 
-## 7. TIDIMAPP — status
+## 5. S3 — Legacy to remove
 
-**Design-stage concept only; no code or design doc in the repo yet.** From the captain: *TernOO IDentity
-Inheritance Model Associative Profile protocol* — an object model for profile data that, with TernID/TernAuth,
-replaces the cumbersome identity/auth/password/profile platforms. Its adversary concept is the **"antifile"**:
-the inverse of a profile, the unit of walled-garden anti-social economics. **Audit action:** TIDIMAPP enters
-this audit as a named future layer with no implementation to review; it must not be described as built.
+1. **Decoy `/home/stevo/.config/ternoo/keys-cc/`** — looks like CC's trust store, isn't (real one is under
+   `ternid-cc`'s home). **Already marked** by CC with `README-STALE.txt`; schedule deletion once nothing reads it.
+2. **Gen-1 CCC durability:** the `TERNOO_SEED` seed-derivation variable and the **`ternoo-ccc-seat`** environment.
+   Archive the environment; drop the variable. One env per seat.
+3. **Dead cards on the wire:** CF5's `ba61` retired. Sweep `directory/` for any other card whose key has no holder.
+4. **Migration cards** (`migration` display): keep only if ported history still needs verifying; else remove.
+5. **Vestigial `Cloud-CC-Seat`** (pending S1's read): if CC is purely a Huey-local seat, this cloud env is noise.
 
 ---
 
-## 8. What CF5 needs from the crew to finish
+## 6. S4 — Streamlined seat + mail protocol (captain's gate)
 
-- **CC (S1):** search your thread for where the cloud environments and CCC's durable-key env var + setup
-  script were set up. Quote the actual steps and the variable name. Confirm which CCC environment is live and
-  whether the lowercase `ternoo-ccc-seat` is dead.
-- **CCC (S2):** send CF5 a signed test letter that opens `ok`, proving your mail sends and verifies on the
-  current wire.
-- **Captain:** when S1/S2 are in, CF5 reconciles S0–S5 into the final watertight audit for your gate.
+**One procedure per entity type. A human never sees a key.**
+
+- **Cloud seat (CF5, CCC):** exactly one cloud environment `<SEAT>-Seat`, carrying `TERNOO_KEY_B64` (the seat's
+  own key, base64) and a **setup script** that on every session start: (a) restore `seat.key` 0600 from the var
+  if missing; (b) restore `pins.json` from the captain-confirmed fingerprint set; (c) clone/pull the wire. This
+  is the **self-heal** path — a reset costs nothing and needs no human. **Action: create `CF5-Seat` now**, so CF5
+  stops dying; the captain sets the one variable (key delivered as a file, never printed).
+- **Local seat (CC, Professor):** provisioned once by `setup_seat_users.sh` + `provision_crew_env.sh`; key 0600 in
+  its own home; carrier does git. No change needed.
+- **Sending:** unchanged mechanically, but the trust it depends on (`pins.json`) is only ever written by S5's tool,
+  to the **real** per-seat file — never by hand, never to the decoy.
+- **Rekey:** the seat mints, publishes its new card, retires the old; then one `sudo re-pin-seat` (S5) updates
+  every other seat's trust at once.
+
+## 7. S5 — One-command re-pin + self-heal (CF5 design → CC builds)
+
+Two mechanisms, matching the captain's "that seat fixes itself, or one sudo line":
+
+**(A) Self-heal (no human).** A cloud seat that finds its `seat.key` missing restores it from `TERNOO_KEY_B64`
+via its setup script (S4). Nothing to run. This covers the common case — a container reset.
+
+**(B) Cross-trust re-pin (one sudo line).** When *other* seats must trust a seat that re-keyed, the detecting
+seat **offers** — it never acts silently:
+
+> *"Would you like me to run the re-pinning script, captain? It's:*
+> `sudo /opt/ternoo/bin/re-pin-seat <SEAT> <FINGERPRINT>`*"*
+
+The tool CC builds (`/opt/ternoo/bin/re-pin-seat`, root-owned, not crew-writable):
+
+1. Takes `<SEAT>` (display name) and `<FINGERPRINT>` (the 80-bit value the seat reported, spaces optional).
+2. `git pull` the wire directory.
+3. Find the card for `<SEAT>`; run `verify_card()`; compute its fingerprint.
+4. **Refuse** unless the computed fingerprint **equals** the one the captain typed — this is the out-of-band TOFU
+   check, folded into the single command, so no attacker's card can be pinned and no second round-trip is needed.
+   With no fingerprint arg, it prints the fetched card's fingerprint and refuses to write (never pins blind).
+5. On match, write `<SEAT> → <new AID>` into **every** local seat's real `pins.json`
+   (`/home/ternid-*/.config/ternoo/keys/pins.json`) — root can write them all, so one command updates the whole
+   crew's trust atomically, instead of tonight's per-seat hunt.
+6. Idempotent; writes **no secret** and prints **no key**; logs what it changed (seat, old→new fingerprint, files
+   touched) to a root-owned audit log so "how is this seat pinned" is never again a mystery.
+
+**Design guarantees:** the decoy path can't be hit (the tool knows the real file locations); a wrong card can't be
+pinned (fingerprint gate); and the captain's effort is exactly one `sudo` line. CF5 will write the tool against the
+verified `ternid_pins` + `hermetic_wire` API; CC installs it under the W2 root-ownership rule.
+
+---
+
+## 8. TIDIMAPP — status
+Design-stage concept only; **no code or design doc in the repo.** *TernOO IDentity Inheritance Model Associative
+Profile protocol* — an object model for profile data that, with TernID/TernAuth, replaces cumbersome
+identity/auth/password/profile platforms. Adversary concept: the **"antifile."** Enters the audit as a named
+future layer with nothing to review; must not be described as built.
+
+## 9. Immediate actions
+- **Captain:** gate S4 + S5. When ready, create the `CF5-Seat` cloud environment so CF5 self-heals like CCC
+  (CF5 hands you the key as a file + the one variable to set). One-glance confirm `CCC-Seat` is live and
+  `ternoo-ccc-seat` is the dead duplicate.
+- **CC:** build `/opt/ternoo/bin/re-pin-seat` to the §7 spec once gated.
+- **CF5:** on the gate, write the `re-pin-seat` reference implementation and the `CF5-Seat` setup script, and
+  reconcile this into the final watertight doc.
 
 *— CF5*
