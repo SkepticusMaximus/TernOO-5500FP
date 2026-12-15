@@ -76,6 +76,26 @@ class HSend(unittest.TestCase):
         opened = [m for m in Wire(self.wire_p).fetch(self.cf5) if m.get("id") == res["message_id"]]
         self.assertEqual(len(opened), 1)
 
+    def test_retire_card_excludes_from_trust_but_keeps_display(self):
+        """15-12-2026 finding: deleting a retired card broke DISPLAY of every past
+        letter that named it (the UI had nothing left to resolve aid -> seat name
+        from, and fell back to printing the raw key). retire_card() moves the file
+        instead of deleting it: gone from directory() (trust), still resolvable via
+        all_known_cards() (display)."""
+        w = Wire(self.wire_p)
+        old_aid = self.cf5.aid
+        self.assertIn(old_aid, w.directory())
+        self.assertTrue(w.retire_card(old_aid))
+        self.assertNotIn(old_aid, w.directory())                     # no longer trusted
+        all_cards = w.all_known_cards()
+        self.assertIn(old_aid, all_cards)                            # still resolvable
+        self.assertEqual(all_cards[old_aid]["display"], "CF5")
+        # re-keying: a fresh CF5 card takes over the trusted slot
+        new_cf5 = K.Keyholder("CF5")
+        w.publish_card(new_cf5)
+        self.assertIn(new_cf5.aid, w.directory())
+        self.assertNotEqual(new_cf5.aid, old_aid)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -55,13 +55,43 @@ class Wire:
         return p
 
     def directory(self):
-        """Every valid card on the wire, {aid: card}. Invalid/forged cards are dropped."""
+        """Every valid, CURRENTLY TRUSTED card on the wire, {aid: card}. Invalid/forged
+        cards are dropped. A retired card (see retire_card) is NEVER included here --
+        this is the set consulted for signature/trust decisions on new mail."""
         cards = {}
         for f in glob.glob(os.path.join(self.dir, "*.card")):
             try:
                 c = json.load(open(f))
                 if K.verify_card(c):
                     cards[c["aid"]] = c
+            except Exception:
+                pass
+        return cards
+
+    def retire_card(self, aid):
+        """Move a seat's old card out of the trusted directory into directory/retired/,
+        instead of deleting it outright (08-12-2026 finding: deletion broke DISPLAY of
+        every historical letter that named the old key -- the UI had nothing left to
+        resolve aid -> seat name from, and fell back to printing the raw key). A retired
+        card never appears in directory() again, so it can't be used to validate NEW
+        mail -- only all_known_cards() (display only) sees it."""
+        src = os.path.join(self.dir, aid + ".card")
+        if not os.path.exists(src):
+            return False
+        retired_dir = os.path.join(self.dir, "retired")
+        os.makedirs(retired_dir, exist_ok=True)
+        os.replace(src, os.path.join(retired_dir, aid + ".card"))
+        return True
+
+    def all_known_cards(self):
+        """Every card ever seen, live + retired, {aid: card} -- DISPLAY PURPOSES ONLY.
+        Never use this for trust/signature decisions; use directory() for that."""
+        cards = dict(self.directory())
+        for f in glob.glob(os.path.join(self.dir, "retired", "*.card")):
+            try:
+                c = json.load(open(f))
+                if K.verify_card(c):
+                    cards.setdefault(c["aid"], c)
             except Exception:
                 pass
         return cards

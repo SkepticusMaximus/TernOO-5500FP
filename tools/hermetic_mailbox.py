@@ -161,8 +161,11 @@ class HermeticMailbox:
         migration key sealed it, but the letter is shown as the real correspondence it was."""
         self.store.record(self.wire.open_pool(self.kh))      # M2: pull new mail, persist it locally
         pins = self._pins()                                  # read fresh so a new pin takes effect now
-        dir_cards = self.wire.directory()
-        who = {c["aid"]: c["display"] for c in dir_cards.values()}
+        dir_cards = self.wire.directory()                    # LIVE only -- feeds the verified/trust check below
+        # DISPLAY uses live + retired cards, so a re-keyed seat's past mail still shows
+        # its name instead of the raw aid (the old card's display name doesn't change
+        # just because the key retired) -- trust decisions below still use dir_cards only.
+        who = {c["aid"]: c["display"] for c in self.wire.all_known_cards().values()}
         who[self.kh.aid] = self.kh.display
         out = []
         for m in self.store.messages():                      # render from the RETENTION-safe store
