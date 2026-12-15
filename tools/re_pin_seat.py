@@ -21,6 +21,7 @@ import datetime
 import glob
 import json
 import os
+import subprocess
 import sys
 import tempfile
 
@@ -31,6 +32,12 @@ from hermetic_wire import Wire
 from ternid_pins import fingerprint, normalize_name
 
 WIRE = os.environ.get("TERNOO_WIRE_CLONE", os.path.expanduser("~stevo/.local/state/ternoo/wire"))
+# This tool runs as root (sudo), which has no GitHub credentials of its own -- root's git
+# config/credential cache is a different environment entirely from the captain's own
+# account. A plain `git pull` as root falls back to an interactive username/password
+# prompt (found 16/12/2026, running the real tool for the first time). Empty string =
+# don't drop privilege (for tests, where the fake wire repo has no remote to begin with).
+WIRE_PULL_USER = os.environ.get("TERNOO_WIRE_PULL_USER", "stevo")
 # every LOCAL seat's real trust store — root can read/write any of them regardless of owner
 PINS_GLOB = os.environ.get("TERNOO_PINS_GLOB", "/home/ternid-*/.config/ternoo/keys/pins.json")
 LOG = os.environ.get("TERNOO_REPIN_LOG", "/opt/ternoo/re-pin-seat.log")
@@ -38,6 +45,16 @@ LOG = os.environ.get("TERNOO_REPIN_LOG", "/opt/ternoo/re-pin-seat.log")
 
 def _norm_fp(s):
     return s.strip().lower().replace(" ", "")
+
+
+def pull_wire(wire_path, pull_user=None):
+    """git pull the wire clone, as pull_user if given (so root borrows the captain's own
+    cached credentials instead of hitting an interactive username/password prompt that
+    root's own, credential-less git config would otherwise fall back to)."""
+    cmd = ["git", "-C", wire_path, "pull", "--quiet", "--no-edit", "--no-rebase"]
+    if pull_user:
+        cmd = ["sudo", "-u", pull_user] + cmd
+    subprocess.run(cmd, capture_output=True, text=True)
 
 
 def find_card(wire, seat):
@@ -95,7 +112,7 @@ def main(argv=None):
     args = ap.parse_args(argv)
 
     w = Wire(WIRE)
-    w._git("pull", "--quiet", "--no-edit", "--no-rebase")   # never act on a possibly-stale clone
+    pull_wire(WIRE, WIRE_PULL_USER)                          # never act on a possibly-stale clone
     card = find_card(w, args.seat)
     if card is None:
         raise SystemExit(f"no live card on the wire for {args.seat!r}")

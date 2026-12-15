@@ -19,6 +19,13 @@ import re_pin_seat as RPS
 
 class ReKeySeat(unittest.TestCase):
     def setUp(self):
+        # the fake wire has no remote at all -- dropping to another user to pull would be
+        # meaningless here (and could itself prompt in a sandboxed test runner); production
+        # code path for the real sudo/stevo credential split is covered separately below
+        self._old_pull_user = RPS.WIRE_PULL_USER
+        RPS.WIRE_PULL_USER = None
+        self.addCleanup(lambda: setattr(RPS, "WIRE_PULL_USER", self._old_pull_user))
+
         self.tmp = tempfile.mkdtemp()
         self.wire_p = os.path.join(self.tmp, "wire")
         for sub in ("pool", "directory"):
@@ -141,6 +148,36 @@ class ReKeySeat(unittest.TestCase):
             RPS.WIRE, RPS.PINS_GLOB, RPS.LOG = old_wire, old_glob, old_log
         self.assertEqual(os.stat(target).st_uid, before_uid)
         self.assertEqual(oct(os.stat(target).st_mode & 0o777), oct(0o600))
+
+
+class PullWireUserDrop(unittest.TestCase):
+    """16-12-2026 finding: running as root (sudo), a plain `git pull` has none of the
+    captain's own cached GitHub credentials -- a completely separate environment -- and
+    falls back to an interactive username/password prompt. Verifies the fix: the pull
+    command drops to the captain's own user first, without needing to actually invoke
+    sudo/git/the network to prove the command shape is right."""
+
+    def test_drops_to_given_user(self):
+        calls = []
+        orig = RPS.subprocess.run
+        RPS.subprocess.run = lambda cmd, **kw: calls.append(cmd)
+        try:
+            RPS.pull_wire("/some/wire", "stevo")
+        finally:
+            RPS.subprocess.run = orig
+        self.assertEqual(calls, [["sudo", "-u", "stevo", "git", "-C", "/some/wire",
+                                 "pull", "--quiet", "--no-edit", "--no-rebase"]])
+
+    def test_no_user_runs_plain_git(self):
+        calls = []
+        orig = RPS.subprocess.run
+        RPS.subprocess.run = lambda cmd, **kw: calls.append(cmd)
+        try:
+            RPS.pull_wire("/some/wire", None)
+        finally:
+            RPS.subprocess.run = orig
+        self.assertEqual(calls, [["git", "-C", "/some/wire",
+                                 "pull", "--quiet", "--no-edit", "--no-rebase"]])
 
 
 if __name__ == "__main__":
