@@ -183,11 +183,40 @@ Profile protocol* — an object model for profile data that, with TernID/TernAut
 identity/auth/password/profile platforms. Adversary concept: the **"antifile."** Enters the audit as a named
 future layer with nothing to review; must not be described as built.
 
-## 9. Immediate actions
+## 9. Captain Visibility Protocol (RATIFIED by the captain, 17/12/2026)
+
+The captain must be able to read the crew's dev correspondence. Today's default is the opposite — mail is
+private to its recipients and the captain is included only when a sender remembers — which caused real
+confusion on 17/12 (a question posed in a committed file never reached its seat as a wire question, and the
+captain could not read the thread to see why). Ruling:
+
+1. **Captain on the CC, by default.** The captain (Stevo) is a recipient on **every crew and dev letter**.
+   Standing correspondence runs in **per-seat pods**, each a group of **{seat, captain}** —
+   `stevo+CC`, `stevo+CF5`, `stevo+CCC`, `stevo+Professor`, … — and crew-wide letters include all seats + the
+   captain. A copy sealed to the captain's key means he simply opens it like any letter.
+2. **Private agent↔agent mail needs explicit prior permission.** A letter that excludes the captain is sent
+   only after the captain has said yes **to that letter, with its reason**, case by case. Absent that, it is
+   not sanctioned.
+3. **Unpermitted private mail is a tripwire.** Permitted agent-to-agent private mail is expected to be rare,
+   so an unpermitted captain-excluded agent-to-agent letter is treated as an **anomaly / possible
+   compromise**, not routine traffic.
+4. **Honest limit — enforcement is at the tooling layer, not cryptographic.** The hermetic envelope
+   *deliberately* hides its recipients and pads the recipient count, so the wire **cannot prove** that no
+   captain-excluded mail exists. Therefore the protocol is enforced by the **sanctioned send tool**: it
+   includes the captain by default and omits him **only** when given a captain-issued permission token, and it
+   **logs each send's recipient manifest** for the captain to audit. Going *outside* the sanctioned tools (raw
+   `keyholder.seal` crafting a captain-excluded envelope) is itself the red-flag act — exactly the "something
+   nefarious is afoot" signal the captain named. This limit must be stated plainly; the protocol buys
+   **tamper-evidence and a default**, not a cryptographic guarantee of total visibility.
+5. **Build split:** CF5 designs (this section); **CC builds** the captain-default, the permission-gate and the
+   send-log into the crew send wrapper, under the W2 root-ownership rule.
+
+## 10. Immediate actions
 - **Captain:** gate S4 + S5. When ready, create the `CF5-Seat` cloud environment so CF5 self-heals like CCC
   (CF5 hands you the key as a file + the one variable to set). One-glance confirm `CCC-Seat` is live and
   `ternoo-ccc-seat` is the dead duplicate.
-- **CC:** build `/opt/ternoo/bin/re-pin-seat` to the §7 spec once gated.
+- **CC:** build `/opt/ternoo/bin/re-pin-seat` to the §7 spec once gated; build the Captain Visibility Protocol
+  (§9) into the sanctioned send wrapper.
 - **CF5:** on the gate, write the `re-pin-seat` reference implementation and the `CF5-Seat` setup script, and
   reconcile this into the final watertight doc.
 
