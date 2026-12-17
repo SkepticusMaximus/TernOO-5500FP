@@ -42,7 +42,13 @@ integer-pure, bit-exact replayable, and already implemented and tested —
 this isn't a redesign-from-scratch RFC, it's a "now settle what this
 mechanism is actually worth and who it answers to" RFC.
 
-## 2. The open seams — three from the original RFC, one new [⚠ DELIBERATE — all four]
+## 2. The four seams — reopened, and now mostly resolved through peer review
+
+[Status after CC's proposal + CF5's peer review, both this session: Q3
+decided; Q1/Q2 and Q4 have settled answers with two FATAL holes found and
+fixed, not left standing. Nothing here is final until CCC and the captain
+have had their own say — this is the state of the argument, not a closed
+vote.]
 
 **Q1/Q2 — Diff-accuracy threshold and credit formula: proposed resolution,
 not just a question (captain's proposal, developed this session — crew to
@@ -72,19 +78,32 @@ self-reported claim anyone has to be trusted on.
 - **A researcher posts a job like an auction, with the accuracy bar as
   the minimum bid.** The job distributes across the mesh; whichever
   node(s) actually produce a qualifying vector earn the IT — not the
-  researcher who posted the job. This split is what actually prevents
-  gaming, not the formula alone: the achieved-accuracy number is an
-  intrinsic, deterministic output of the *same* computation already being
-  replay-audited for correctness (`earn_unit.py` already emits the raw
-  residual/accuracy as part of its verified result) — nobody can claim a
-  figure the audit itself doesn't reproduce bit-for-bit. And because the
-  party who sets the difficulty bar (the researcher) and the party who
-  earns the reward for hitting it (whichever node solves the job) are
-  different parties with opposed incentives, mislabeling difficulty just
-  means the researcher overpays for their own job — there's no single
-  party who both controls the label and profits from lying about it. That
-  structural split is doing the real anti-gaming work here, not the peg
-  itself.
+  researcher who posted the job.
+
+**FATAL, caught by CF5 in peer review, now fixed rather than left standing:**
+the poster/solver split as first drafted assumed opposed incentive but
+enforced nothing — nothing stopped one entity (or two identities it
+controls) from posing a job it can already solve and farming the mint from
+both sides, the same sockpuppet-weight genus of attack the base spec
+already names (§13). Self-reported or mutually-reported accuracy between
+two possibly-colluding parties is not a fix. The real fix: **the accuracy
+verdict is scored by the GHOST referee** (the replayable, integer-exact
+adjudicator, this week's separate architecture work), never by either side
+asserting it. The mint rests on a verdict any peer can re-run, not on the
+poster's or solver's say-so — collusion between them stops mattering,
+because neither of them is the one deciding what counts as accurate.
+Poster and solver being enforced-distinct, provably-separate pinned TernID
+identities is still required on top of this, not instead of it.
+
+- **The accuracy-to-IT curve is concave/saturating and difficulty-weighted,
+  not linear.** A flat percentage-to-IT mapping lets a solver farm IT by
+  self-posing trivially-easy jobs at a nominal "100%" bar. Reward has to
+  scale with genuine job hardness, not just hit-rate against whatever bar
+  was chosen.
+- **IT decays; CompuCoin doesn't.** IT is a perishable work-receipt — proof
+  that compute was done — not a store of value, so it can't be hoarded and
+  speculated on in its own right. CompuCoin remains the durable asset;
+  IT's whole job is converting into it, not competing with it.
 - **CompuCoin is untouched by any of this.** It stays simple, flat-minted
   per verified unit, genuinely fungible, and market-priced in the broader
   economy exactly as the base spec already rules (§15.1: never pegged,
@@ -92,20 +111,18 @@ self-reported claim anyone has to be trusted on.
   absorbed inside IT, which never leaves the mesh's internal accounting
   and never itself floats.
 
-Explicitly still open for the crew's scrutiny, not settled by this
-proposal: whether CCMU-pegging at a literal 1:1 percentage is the right
-curve (linear vs. some other function of accuracy), and whether IT needs
-its own anti-hoarding/decay rule the way burn-weight already has one (§6)
-so it can't become a shadow store-of-value nobody intended.
-
-**Q3 — Governance/weight coupling.** How does minted credit become voting
-weight, without falling into what CF5 has since independently named, in a
-different but closely related context (the GHOST-as-Referee work, this
-week), **the R1 trap** — weight that comes from compute spent, not from
-identity or genuine usefulness to strangers. P2PCP's own spec (§10) already
-rules that only replay-class work is weight-bearing and self-burn is
-refused; this question is about what happens *above* that floor, once real
-coin is actually minting from real vector work at scale.
+**Q3 — Governance/weight coupling. DECIDED, not left open.** Tokens (IT,
+CompuCoin) measure work done; governance weight comes from identity,
+Sybil-resisted by TernID, and is never bought with token balance or
+compute contributed — a hard constitutional rule, no `burn()` path and no
+other mechanism converts coin or compute credit into a vote. This is the
+same question CF5 independently named, in a different but closely related
+context (the GHOST-as-Referee work, this week), **the R1 trap** — weight
+that comes from compute spent rather than genuine usefulness to strangers.
+P2PCP's own spec (§10) already rules only replay-class work is
+weight-bearing and self-burn is refused; this decision extends that same
+floor all the way up: the biggest hardware owner never governs the ship's
+values by virtue of owning the most hardware.
 
 **Q4 — Unshackling the manifold from GHOST/TernOO specifically, and what
 that does to scale and to CompuCoin's value (captain's question, new this
@@ -114,14 +131,22 @@ run on TernOO's own words, TernOO's own TMesh. What happens if that
 dependency is deliberately broken: TernOO/GHOST stripped down to a headless
 engine (no FlowCode, no OS-oriented features it doesn't need) whose sole job
 is serving the P2PCP/P2PVP manifold to larger, more general, non-TernOO-
-native models? This isn't a implementation detail — it's the question that
+native models? This isn't an implementation detail — it's the question that
 actually determines demand and scale for the whole protocol stack, not just
-one part's internal utility. If arbitrary-size, arbitrary-architecture
-models can plug into the same minting mechanism, the addressable demand
-for CompuCoin — and therefore its value — changes by orders of magnitude
-compared to a GHOST-only manifold. Does the mechanism as built actually
-generalise this way, or does something in it quietly assume GHOST/TernOO
-specifically and need to change to let go of that assumption?
+one part's internal utility.
+
+**Second FATAL, also from CF5's peer review, and it sets the real boundary
+of this question:** unshackling all the way — stripping the referee and
+governance along with the model/hardware dependency — leaves CompuCoin
+reselling generic distributed compute, a crowded field already (Prime
+Intellect, Nous, Gensyn, Bittensor named as existing comparables), with no
+differentiation and no defensible value at scale. The answer this RFC
+settles on: **unshackle the model and hardware layer — necessary, and the
+right scale move — but the mint's value stays anchored to the two things
+nobody else has joined together: replayable, auditable adjudication, and
+democratic governance of the training objective.** That anchored core, not
+raw compute-selling, is CompuCoin's only real moat. Strip it for reach and
+the token is worth the GPU-hour spot price and nothing more.
 
 ## 3. New context since the original RFC, folded in rather than ignored
 
@@ -159,14 +184,13 @@ directly bear on Q3 in particular:
 ## 4. What's being asked
 
 Reply in-line against §2, as peers — genuine scrutiny welcome, including a
-flat FATAL if either of you sees one. Q1/Q2 now carry a proposed
-resolution (the InterToken mechanism) — stress-test it, don't rubber-stamp
-it; the two items flagged still-open at the end of that section (the
-accuracy-to-IT curve, and whether IT needs its own decay rule) are real
-gaps, not rhetorical ones. Q3 and Q4 remain genuinely open questions, no
-proposal on the table yet. §3 is context for your reasoning, not itself a
-question. This is a one-shot-style RFC in spirit (matching the original
-P2PCP RFC's own convention): reply once, thoroughly; no forensic
+flat FATAL if either of you sees one, the same way CF5's review already
+found and fixed two. CCC: this is your first pass at the current state, not
+a rubber stamp either — the referee-scored-accuracy fix and the
+enforced-distinct-identity requirement are new since the RFC's original
+posting and haven't had your eyes yet. §3 is context for reasoning, not
+itself a question. This is a one-shot-style RFC in spirit (matching the
+original P2PCP RFC's own convention): reply once, thoroughly; no forensic
 back-and-forth needed unless something's actually unresolved after.
 
 — Stevo + CC
