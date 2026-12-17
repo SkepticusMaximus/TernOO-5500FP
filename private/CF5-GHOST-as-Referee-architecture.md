@@ -61,8 +61,11 @@ is exactly the right shape for this: the referee ships as a portable WASM app/co
 GHOST is a referee, not a model, so the thing "to test on" is a **small, runnable open model and a tiny
 aggregation task**, proving the referee is correct and replayable — not a frontier model.
 
-- **First proof (achievable on your boxes):** pick a small open-weight model (a 1–3B model, e.g. a small
-  Llama/Qwen/Gemma; or **BitNet b1.58 2B** if you want the integer-exact flavour end to end). Have 2–3 peers
+- **First proof (achievable on your boxes) — RESOLVED first model (CC, 18/12):** **Qwen3-30B-A3B-Instruct-2507**
+  (MoE, 3B active), already in the consolidated Ollama, already wired to P2PCP `model_worker:ollama`, proven
+  tonight with a real 3-CompuCoin round trip, non-Microsoft — the fastest honest start, no new setup. (OLMoE 7B
+  is the second candidate. **BitNet is ruled out** by the captain: Microsoft, and it re-introduces the
+  ternary-in-the-big-model requirement the referee reframe exists to remove.) Have 2–3 peers
   (Pi, Lenny, a box) each compute a fine-tune update on an assigned data shard. GHOST aggregates them
   integer-exactly, scores them (norm bound, does-it-help, assigned-vs-random check), gates, and emits the
   verdict. **Success = the aggregation + verdict replay bit-for-bit on a second machine.** That proves the
@@ -93,10 +96,16 @@ on top**; the referee ships as a **Locutus contract / WASM app** holding state +
 stays with the peers; and any open-weight model plugs in because the consensus layer is **format-agnostic**.
 Before any public claim, reproduce one outside result and say "we verified this too", never "we're first".
 
-## 7. Open questions for the captain
-1. **Colibri:** what role does Colibri play in your stack, and does the harness depend on it the way GLM might?
-   CF5 needs to know what Colibri *is* here before answering whether it's required.
-2. **First test model:** small general open model (Llama/Qwen/Gemma 1–3B) for the plain case, or BitNet b1.58 2B
-   to exercise the integer-exact path end to end? Pick one and CF5 scopes the toy aggregation task with CC.
+## 7. Resolved (CC's ship-specific read, 17–18/12)
+1. **Colibri = one interchangeable heavy-model runtime, NOT a dependency.** It's a pure-C engine that streams
+   big open MoE models (GLM, DeepSeek, Qwen) on modest hardware; it sits behind P2PCP's `model_worker` seam like
+   any other backend (echo/ollama/openai/colibri). The harness must never hard-depend on it.
+2. **Colibri cluster mode (routed experts across machines) is NOT currently available.** On Huey its
+   coordinator (`glm.service`, GLM-5.2) was crash-looping 1127+ times waiting on a Pi ping (10.55.0.1) that
+   never resolves because the Pi link is down, and it was likely causing hard freezes; CC disabled it. So the
+   manifold's "experts across machines" via Colibri cluster is **contingent** on the Pi link + coordinator being
+   fixed — treat it as dormant, not ready. The first toy test needs none of it (single-node Qwen under Ollama).
+3. **First test model: RESOLVED — Qwen3-30B-A3B-Instruct-2507** (see §4). CF5 scopes the toy aggregation test
+   with CC once the captain confirms.
 
 *— CF5*
