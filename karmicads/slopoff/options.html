@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>SlopOff settings</title>
+  <link rel="stylesheet" href="options.css">
+</head>
+<body>
+  <div id="root">
+    <h1>SlopOff settings</h1>
+
+    <label for="threshold">Show the on-page badge at score</label>
+    <div class="row">
+      <input type="range" id="threshold" min="0" max="100" step="5">
+      <span id="threshold-value"></span>
+    </div>
+    <p class="note">
+      Lower shows the badge more often (more false positives from borderline
+      pages). The default, 25, is "suspect — review"; raising it to 45 only
+      shows the badge for "likely fabricated slop". The toolbar popup always
+      shows the full score regardless of this setting.
+    </p>
+
+    <p id="status" class="status" aria-live="polite"></p>
+  </div>
+  <script src="options.js"></script>
+</body>
+</html>

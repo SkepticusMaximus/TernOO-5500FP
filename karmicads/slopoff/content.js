@@ -72,8 +72,13 @@
   chrome.storage.local.set(toStore);
 
   // Only show the on-page badge for pages worth flagging — a clean score on
-  // every page you visit is noise, not a feature.
-  if (record.score >= 25 && document.body) {
-    document.body.appendChild(buildBadge(record));
-  }
+  // every page you visit is noise, not a feature. Threshold is user-configurable
+  // (options.js); the toolbar popup always shows the full score regardless.
+  chrome.storage.local.get(["slopoff:settings"], function (items) {
+    var settings = items["slopoff:settings"] || {};
+    var threshold = typeof settings.threshold === "number" ? settings.threshold : 25;
+    if (record.score >= threshold && document.body) {
+      document.body.appendChild(buildBadge(record));
+    }
+  });
 })();

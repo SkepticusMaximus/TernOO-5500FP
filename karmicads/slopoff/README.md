@@ -27,6 +27,10 @@ earned it, visible both in the on-page badge and the toolbar popup.
   extension, how the badge works) in the same spirit as other extensions'
   install walkthroughs.
 - `content.css` — styling for the on-page badge.
+- `options.html` / `options.js` / `options.css` — lets the user tune the
+  on-page-badge display threshold (default 25, matching the "suspect — review"
+  verdict boundary). The toolbar popup always shows the full score regardless
+  of this setting; it only gates whether the badge appears unprompted.
 
 ## Load it (Firefox, temporary install for development)
 
@@ -65,5 +69,5 @@ loudly rather than drifting silently. Requires `node` on PATH.
 
 Working end-to-end: loads clean (`web-ext lint` passes with zero
 errors/warnings), scores pages, shows the badge, popup reads the same result,
-and the JS port is verified to match the Python reference. Not yet built: an
-options page for tuning `ACCURACY_GATE`-style thresholds.
+the badge threshold is user-configurable, and the JS port is verified to match
+the Python reference.
