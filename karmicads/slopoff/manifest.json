@@ -12,6 +12,9 @@
     "default_popup": "popup.html",
     "default_title": "SlopOff — score this page"
   },
+  "background": {
+    "scripts": ["background.js"]
+  },
   "permissions": ["storage", "activeTab"],
   "content_scripts": [
     {
