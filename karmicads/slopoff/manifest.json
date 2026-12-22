@@ -3,6 +3,11 @@
   "name": "SlopOff",
   "version": "0.1.0",
   "description": "Heuristic, explainable detector for a GENRE of AI-slop (fabricated true-crime / tragedy prose). Flags a style, not a verdict on AI authorship.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "slopoff@karmicads.ternoo"
+    }
+  },
   "action": {
     "default_popup": "popup.html",
     "default_title": "SlopOff — score this page"
