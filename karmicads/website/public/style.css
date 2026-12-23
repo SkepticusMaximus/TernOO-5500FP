@@ -1,0 +1,69 @@
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: #1c1c1e;
+  color: #f5f5f7;
+  font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.hero {
+  text-align: center;
+  padding: 64px 24px 48px;
+}
+
+.logo { width: 72px; height: 72px; margin-bottom: 16px; }
+
+.hero h1 { font-size: 40px; margin: 0 0 8px; }
+
+.tagline { color: #c7c7cc; font-size: 18px; margin: 0; }
+
+main {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 0 24px 64px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.card {
+  background: #242426;
+  border-radius: 12px;
+  padding: 28px 32px;
+}
+
+.card-dim { background: #1f1f21; border: 1px solid rgba(255, 255, 255, 0.08); }
+
+.card h2 { margin: 0 0 12px; font-size: 20px; }
+
+.card p { margin: 0 0 12px; color: #d6d6da; }
+
+.card p:last-child { margin-bottom: 0; }
+
+.card ul { margin: 0 0 16px; padding-left: 20px; color: #d6d6da; }
+
+.card ul li { margin-bottom: 8px; }
+
+.card .note {
+  font-size: 14px;
+  color: #9a9a9e;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  padding-top: 12px;
+}
+
+.repo-link {
+  display: inline-block;
+  color: #ffb000;
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.repo-link:hover { text-decoration: underline; }
+
+footer {
+  text-align: center;
+  padding: 24px;
+  color: #6e6e73;
+  font-size: 13px;
+}
