@@ -16,22 +16,54 @@ that need resolving before any of it touches code, since it's financial-adjacent
    anything; one snippet and they can collect.
 4. **A decaying currency** that, when it decays, drains back into freshly minted
    revenue rather than simply vanishing.
-5. **Reviewer/rater earn-share** — anyone (not just the site owner) can earn a share
-   of ad-impression revenue by rating the ads they're shown, via a collapsible
-   sidebar with a notifier icon. The rating data does double duty: it pays the
-   reviewer in micro-credit *and* feeds their own profile's preference bias toward
-   companies/ads they rate well — incentivizing honest participation rather than
-   just clicking through.
+5. ~~Reviewer/rater earn-share via a sidebar notifier~~ — **rejected the same
+   morning, by the captain's own correction; see below.**
 
-## What (3)+(4)+(5) actually are, once connected
+## Correction, 23 December (morning): the sidebar-notifier mechanism is rejected
 
-Read separately, the tip jar and the reviewer-reward sidebar look like two features.
-Read together, they're one circular economy: tips are the input, site-owner wallets
-hold them but decay if left unclaimed, and the decayed value doesn't disappear — it
-becomes the funding pool that pays reviewers for the separate work of rating ad
-impressions. Dormant tip value funds active participation instead of being captured
-by a platform operator or simply lost. That's a real mechanism, not a slogan, *if*
-the decay-to-mint step is made rigorous (see below).
+The original idea (5) pulled ad impressions out of their website context into the
+extension's own sidebar, so a reviewer could rate them there for micro-credit. The
+captain caught the flaw himself: an ad shown in the sidebar isn't a real impression
+— it isn't earning the content provider any actual revenue — so paying a "captive
+review panel" to rate non-revenue-bearing placements is clicks-for-cash divorced
+from the real economic signal ad-rating is supposed to measure. In his words: like
+selling sex as a surrogate for love — extracting the form of engagement while
+stripping out the substance that gives it value. **Scrapped.** SlopOff is not a hub
+for reviewing ads, and this was explicitly flagged as something that would harm
+KarmicAds' reputation, not help it.
+
+**What survives, corrected:** ad-rating has to happen *in situ* — at the actual
+moment and place a real, live, revenue-generating impression occurs, not pulled
+into a separate review queue. Reward-for-engagement stays as an idea, but only for
+genuine interaction with impressions that are actually earning revenue, producing
+statistics that enhance the resale value of the campaign/impression package to
+advertisers — reward for honest, value-adding engagement is not the same failure
+mode as clicks-for-cash on fake impressions. The viewer's profile and demographic
+preferences can still feed that reward vector.
+
+**Also still live, unaffected by the correction:**
+- The tip jar and decaying currency (3, 4) — unchanged, see below.
+- A **comment/feedback box**, explicitly compared to a Play Store review feed:
+  users share feedback about a website with each other; the site owner can engage
+  or ignore at their discretion; the community-engagement value exists for users
+  whether or not the owner participates, and the site never has to host or
+  moderate it themselves.
+
+**SlopOff's own sidebar (built the same day) is unrelated to any of this** — it's
+a styled breakdown of SlopOff's own content-quality score, not an ad-review
+surface. Keeping that boundary explicit on purpose, since this is exactly the kind
+of scope-creep this document exists to catch early.
+
+## What (3)+(4) actually are, once connected to a (corrected) reward mechanism
+
+Read separately, the tip jar and the engagement-reward mechanism look like two
+features. Read together, they're one circular economy: tips are the input,
+site-owner wallets hold them but decay if left unclaimed, and the decayed value
+doesn't disappear — it becomes the funding pool that pays viewers for genuine,
+in-situ engagement with real, revenue-generating impressions. Dormant tip value
+funds active participation instead of being captured by a platform operator or
+simply lost. That's a real mechanism, not a slogan, *if* the decay-to-mint step is
+made rigorous (see below).
 
 ## Two things flagged during capture, not yet resolved
 

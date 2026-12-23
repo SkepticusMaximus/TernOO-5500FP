@@ -1,42 +1,123 @@
-/* SlopOff — on-page badge styling. Fixed, unobtrusive, colour-coded by verdict. */
-#slopoff-badge {
+/* SlopOff — collapsible sidebar: a slim always-visible tab, expanding into a
+   full metrics breakdown. Fixed to the right edge, colour-coded by verdict. */
+
+#slopoff-sidebar {
   position: fixed;
-  bottom: 16px;
-  right: 16px;
+  top: 0;
+  right: 0;
+  height: 100vh;
   z-index: 2147483647; /* stay on top of the host page's own stacking contexts */
+  display: flex;
+  flex-direction: row-reverse;
   font: 13px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  pointer-events: none; /* only the tab and panel themselves are interactive */
+}
+
+#slopoff-sidebar .slopoff-tab,
+#slopoff-sidebar .slopoff-panel {
+  pointer-events: auto;
+}
+
+/* --- the always-visible tab --- */
+
+#slopoff-sidebar .slopoff-tab {
+  width: 44px;
+  margin-top: 24px;
+  height: 64px;
+  border: none;
+  border-radius: 10px 0 0 10px;
   background: #1c1c1e;
   color: #f5f5f7;
-  border-radius: 8px;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
-  max-width: 340px;
-  overflow: hidden;
-}
-
-#slopoff-badge .slopoff-head {
-  padding: 8px 12px;
+  box-shadow: -2px 2px 10px rgba(0, 0, 0, 0.35);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
   cursor: pointer;
-  font-weight: 600;
-  white-space: nowrap;
+  padding: 0;
 }
 
-#slopoff-badge.slopoff-bad .slopoff-head { border-left: 4px solid #ff453a; }
-#slopoff-badge.slopoff-warn .slopoff-head { border-left: 4px solid #ffd60a; }
-#slopoff-badge.slopoff-ok .slopoff-head { border-left: 4px solid #30d158; }
+#slopoff-sidebar .slopoff-tab-icon { width: 22px; height: 22px; }
 
-#slopoff-badge .slopoff-panel {
-  display: none;
-  max-height: 260px;
+#slopoff-sidebar .slopoff-tab-score { font-weight: 700; font-size: 13px; }
+
+#slopoff-sidebar.slopoff-bad .slopoff-tab { border-left: 4px solid #ff453a; }
+#slopoff-sidebar.slopoff-warn .slopoff-tab { border-left: 4px solid #ffd60a; }
+#slopoff-sidebar.slopoff-ok .slopoff-tab { border-left: 4px solid #30d158; }
+
+/* --- the sliding panel, collapsed by default --- */
+
+#slopoff-sidebar .slopoff-panel {
+  width: 340px;
+  max-width: 85vw;
+  height: 100vh;
   overflow-y: auto;
-  padding: 0 12px 10px;
-  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  background: #1c1c1e;
+  color: #f5f5f7;
+  box-shadow: -2px 0 16px rgba(0, 0, 0, 0.4);
+  transform: translateX(100%);
+  transition: transform 0.18s ease-out;
 }
 
-#slopoff-badge.slopoff-open .slopoff-panel { display: block; padding-top: 8px; }
+#slopoff-sidebar.slopoff-open .slopoff-panel { transform: translateX(0); }
 
-#slopoff-badge .slopoff-reason {
+.slopoff-panel-header {
+  padding: 20px 18px 16px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.slopoff-verdict { font-size: 19px; font-weight: 700; margin-bottom: 4px; }
+
+.slopoff-bad .slopoff-verdict { color: #ff453a; }
+.slopoff-warn .slopoff-verdict { color: #ffd60a; }
+.slopoff-ok .slopoff-verdict { color: #30d158; }
+
+.slopoff-site-title {
+  color: #9a9a9e;
   font-size: 12px;
-  padding: 3px 0;
-  white-space: normal;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.slopoff-metrics { padding: 12px 18px 20px; }
+
+.slopoff-metric { margin-bottom: 16px; }
+
+.slopoff-metric-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 4px;
+}
+
+.slopoff-metric-label { font-weight: 600; }
+
+.slopoff-metric-points { font-variant-numeric: tabular-nums; }
+
+.slopoff-metric-pos .slopoff-metric-points { color: #ff9f43; }
+.slopoff-metric-neg .slopoff-metric-points { color: #30d158; }
+.slopoff-metric-neutral .slopoff-metric-points { color: #9a9a9e; }
+
+.slopoff-bar-track {
+  height: 5px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+  margin-bottom: 4px;
+}
+
+.slopoff-bar-fill { height: 100%; border-radius: 3px; }
+
+.slopoff-metric-pos .slopoff-bar-fill { background: #ff9f43; }
+.slopoff-metric-neg .slopoff-bar-fill { background: #30d158; }
+.slopoff-metric-neutral .slopoff-bar-fill { background: #9a9a9e; }
+
+.slopoff-metric-detail {
+  font-size: 12px;
+  color: #c7c7cc;
   word-break: break-word;
 }
+
+.slopoff-empty { color: #9a9a9e; }

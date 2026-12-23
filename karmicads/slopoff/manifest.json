@@ -8,9 +8,17 @@
       "id": "slopoff@karmicads.ternoo"
     }
   },
+  "icons": {
+    "48": "icon.svg",
+    "96": "icon.svg"
+  },
   "action": {
     "default_popup": "popup.html",
-    "default_title": "SlopOff — score this page"
+    "default_title": "SlopOff — score this page",
+    "default_icon": {
+      "16": "icon.svg",
+      "32": "icon.svg"
+    }
   },
   "background": {
     "scripts": ["background.js"]
